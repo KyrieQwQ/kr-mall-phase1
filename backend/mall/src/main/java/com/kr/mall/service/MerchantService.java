@@ -5,11 +5,13 @@ import com.kr.mall.common.PageResult;
 import com.kr.mall.common.Paging;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
+import com.kr.mall.dto.ProductDetailView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.ShopUpdateRequest;
 import com.kr.mall.entity.Order;
 import com.kr.mall.entity.OrderStatus;
+import com.kr.mall.entity.Product;
 import com.kr.mall.entity.Shop;
 import com.kr.mall.repository.OrderRepository;
 import com.kr.mall.repository.ProductRepository;
@@ -65,6 +67,17 @@ public class MerchantService {
     }
 
     // ---------------- 商品 ----------------
+
+    /** 本店商品详情：用于后台编辑，跨店访问返回 403 */
+    @Transactional(readOnly = true)
+    public ProductDetailView productDetail(Long shopId, Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new BusinessException(404, "商品不存在"));
+        if (shopId == null || !shopId.equals(product.getShopId())) {
+            throw new BusinessException(403, "无权查看其他店铺的商品");
+        }
+        return productQueryService.detailForAdmin(productId);
+    }
 
     public PageResult<ProductView> products(Long shopId, int page, int size) {
         return productQueryService.listForMerchant(shopId, page, size);

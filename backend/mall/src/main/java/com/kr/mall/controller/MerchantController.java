@@ -6,6 +6,7 @@ import com.kr.mall.common.Result;
 import com.kr.mall.dto.AnalyticsView;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
+import com.kr.mall.dto.ProductDetailView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.RefundDecisionRequest;
@@ -69,6 +70,11 @@ public class MerchantController {
             @RequestParam(defaultValue = "20") int size,
             HttpServletRequest request) {
         return Result.success(merchantService.products(AuthContext.shopId(request), page, size));
+    }
+
+    @GetMapping("/products/{id}")
+    public Result<ProductDetailView> productDetail(@PathVariable Long id, HttpServletRequest request) {
+        return Result.success(merchantService.productDetail(AuthContext.shopId(request), id));
     }
 
     @PostMapping("/products")

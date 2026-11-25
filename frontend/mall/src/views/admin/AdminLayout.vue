@@ -53,7 +53,7 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Goods, PriceTag, Tickets, User, Shop, RefreshLeft } from '@element-plus/icons-vue'
+import { Goods, PriceTag, Tickets, User, Shop, RefreshLeft, CollectionTag } from '@element-plus/icons-vue'
 import { useUserStore } from '../../stores/user'
 import { useNotificationStore } from '../../stores/notification'
 import { useLogout } from '../../composables/useLogout'
@@ -68,6 +68,7 @@ onMounted(notificationStore.loadUnread)
 const navItems = [
   { path: '/admin/products', label: '商品管理', icon: Goods },
   { path: '/admin/categories', label: '分类管理', icon: PriceTag },
+  { path: '/admin/brands', label: '品牌管理', icon: CollectionTag },
   { path: '/admin/orders', label: '订单管理', icon: Tickets },
   { path: '/admin/refunds', label: '退款审核', icon: RefreshLeft },
   { path: '/admin/users', label: '用户管理', icon: User },

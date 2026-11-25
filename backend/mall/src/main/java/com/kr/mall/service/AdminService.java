@@ -8,6 +8,7 @@ import com.kr.mall.common.Paging;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.CategoryTreeView;
 import com.kr.mall.dto.OrderView;
+import com.kr.mall.dto.ProductDetailView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.UserView;
@@ -77,6 +78,12 @@ public class AdminService {
 
     public PageResult<ProductView> products(int page, int size) {
         return productQueryService.listForAdmin(page, size);
+    }
+
+    /** 后台商品详情（含下架商品），用于编辑 */
+    @Transactional(readOnly = true)
+    public ProductDetailView productDetail(Long productId) {
+        return productQueryService.detailForAdmin(productId);
     }
 
     public ProductView addProduct(ProductSaveRequest request) {

@@ -5,6 +5,7 @@ import com.kr.mall.common.Result;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.CategoryTreeView;
 import com.kr.mall.dto.OrderView;
+import com.kr.mall.dto.ProductDetailView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.RefundDecisionRequest;
@@ -58,6 +59,11 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return Result.success(adminService.products(page, size));
+    }
+
+    @GetMapping("/products/{id}")
+    public Result<ProductDetailView> productDetail(@PathVariable Long id) {
+        return Result.success(adminService.productDetail(id));
     }
 
     @PostMapping("/products")

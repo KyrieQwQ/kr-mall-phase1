@@ -102,6 +102,23 @@ const loading = ref(false)
 const error = ref('')
 const form = reactive({ username: '', password: '', nickname: '' })
 
+/**
+ * 登录后跳转只接受站内相对路径。
+ * 直接使用 query 里的 redirect 会造成开放重定向：攻击者可以构造
+ * /login?redirect=//evil.com，用户登录后被带到外部站点。
+ */
+function safeRedirect(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith('/')) {
+    return '/'
+  }
+  // 协议相对地址（//host）与反斜杠写法都能绕过「以 / 开头」的判断
+  const hasBackslash = raw.split('\\').length > 1
+  if (raw.startsWith('//') || hasBackslash) {
+    return '/'
+  }
+  return raw
+}
+
 async function submit() {
   error.value = ''
   loading.value = true
@@ -121,8 +138,7 @@ async function submit() {
     await cartStore.load(true).catch(() => {})
 
     ElMessage.success(mode.value === 'login' ? '欢迎回来' : '注册成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    router.replace(redirect)
+    router.replace(safeRedirect(route.query.redirect))
   } catch (e) {
     // 请求层已经统一提示；这里额外在表单里留一行，方便回到页面后仍能看到原因
     error.value = e?.message || '操作失败，请稍后重试'

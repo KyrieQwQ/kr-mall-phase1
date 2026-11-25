@@ -5,6 +5,7 @@ export const listProducts = (params) => request.get('/admin/products', { params 
 export const createProduct = (payload) => request.post('/admin/products', payload)
 export const updateProduct = (id, payload) => request.put(`/admin/products/${id}`, payload)
 export const deleteProduct = (id) => request.delete(`/admin/products/${id}`)
+export const getAdminProduct = (id) => request.get(`/admin/products/${id}`)
 
 // ---------------- 分类 ----------------
 export const listCategories = () => request.get('/admin/categories')

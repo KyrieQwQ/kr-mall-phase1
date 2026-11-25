@@ -208,6 +208,19 @@ public class ProductQueryService {
         Product product = productRepository.findById(id)
                 .filter(p -> Boolean.TRUE.equals(p.getActive()))
                 .orElseThrow(() -> new BusinessException(404, "商品不存在或已下架"));
+        return buildDetail(product);
+    }
+
+    /** 后台详情：下架商品也要能打开编辑 */
+    @Transactional(readOnly = true)
+    public ProductDetailView detailForAdmin(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(404, "商品不存在"));
+        return buildDetail(product);
+    }
+
+    private ProductDetailView buildDetail(Product product) {
+        Long id = product.getId();
 
         List<ProductSku> activeSkus = skuRepository.findByProductIdOrderByIdAsc(id).stream()
                 .filter(sku -> Boolean.TRUE.equals(sku.getActive()))

@@ -9,11 +9,8 @@ export const listProducts = (params) => request.get('/merchant/products', { para
 export const createProduct = (payload) => request.post('/merchant/products', payload)
 export const updateProduct = (id, payload) => request.put(`/merchant/products/${id}`, payload)
 export const deleteProduct = (id) => request.delete(`/merchant/products/${id}`)
+export const getProduct = (id) => request.get(`/merchant/products/${id}`)
 
-// ---------------- 分类 ----------------
-export const listCategories = () => request.get('/merchant/categories')
-export const createCategory = (payload) => request.post('/merchant/categories', payload)
-export const deleteCategory = (id) => request.delete(`/merchant/categories/${id}`)
 
 // ---------------- 订单 ----------------
 export const listOrders = (params) => request.get('/merchant/orders', { params })

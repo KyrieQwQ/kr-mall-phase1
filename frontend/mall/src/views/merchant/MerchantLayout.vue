@@ -88,7 +88,6 @@ const navItems = [
   { path: '/merchant/dashboard', label: '仪表盘', icon: Odometer },
   { path: '/merchant/analytics', label: '经营看板', icon: DataAnalysis },
   { path: '/merchant/products', label: '商品管理', icon: Goods },
-  { path: '/merchant/categories', label: '分类管理', icon: PriceTag },
   { path: '/merchant/orders', label: '订单发货', icon: Tickets },
   { path: '/merchant/refunds', label: '退款审核', icon: RefreshLeft },
   { path: '/merchant/shop-setting', label: '店铺设置', icon: Setting }
