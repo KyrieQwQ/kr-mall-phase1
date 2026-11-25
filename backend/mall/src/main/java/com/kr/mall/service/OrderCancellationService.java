@@ -6,6 +6,7 @@ import com.kr.mall.entity.OrderItem;
 import com.kr.mall.entity.OrderStatus;
 import com.kr.mall.repository.OrderRepository;
 import com.kr.mall.repository.ProductRepository;
+import com.kr.mall.repository.ProductSkuRepository;
 import com.kr.mall.repository.UserCouponRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,13 +39,16 @@ public class OrderCancellationService {
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+    private final ProductSkuRepository skuRepository;
     private final UserCouponRepository userCouponRepository;
 
     public OrderCancellationService(OrderRepository orderRepository,
                                     ProductRepository productRepository,
+                                    ProductSkuRepository skuRepository,
                                     UserCouponRepository userCouponRepository) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
+        this.skuRepository = skuRepository;
         this.userCouponRepository = userCouponRepository;
     }
 
@@ -92,9 +96,9 @@ public class OrderCancellationService {
         lockCouponForCancellation(order);
 
         // 先取明细，条件 UPDATE 会清空持久化上下文；
-        // 按 productId 排序回补，多个并发取消不会以相反顺序锁商品行
+        // 按 skuId 排序回补，多个并发取消不会以相反顺序锁 SKU 行
         List<OrderItem> items = new ArrayList<>(order.getItems());
-        items.sort(Comparator.comparing(OrderItem::getProductId));
+        items.sort(Comparator.comparing(OrderItem::getSkuId));
 
         int rows = (userId == null)
                 ? orderRepository.transitionAny(order.getId(), OrderStatus.CANCELLED, cancellable)
@@ -103,11 +107,14 @@ public class OrderCancellationService {
 
         // 状态迁移成功才回补库存，保证"取消成功"与"库存加回"一一对应
         for (OrderItem item : items) {
-            int restored = productRepository.restoreStock(item.getProductId(), item.getQuantity());
+            int restored = skuRepository.restoreStock(item.getSkuId(), item.getQuantity());
             if (restored == 0) {
-                log.warn("回补库存失败，商品可能已删除：orderId={}, productId={}",
-                        order.getId(), item.getProductId());
+                log.warn("回补库存失败，SKU 可能已删除：orderId={}, skuId={}",
+                        order.getId(), item.getSkuId());
+                continue;
             }
+            // 聚合库存同步加回，只做展示，失败不影响售后结果
+            productRepository.increaseTotalStock(item.getProductId(), item.getQuantity());
         }
 
         returnCouponIfBatchCancelled(order);

@@ -133,13 +133,7 @@ class NotificationFlowTest extends ApiTestBase {
         User buyer = saveUser("refund_notify_buyer", "USER", null);
         saveUser("refund_notify_admin", "ADMIN", null);
 
-        Product product = new Product();
-        product.setName("通知商品");
-        product.setPrice(new BigDecimal("30.00"));
-        product.setStock(5);
-        product.setShopId(shop.getId());
-        product.setActive(true);
-        product = productRepository.save(product);
+        Product product = saveSingleSkuProduct("通知商品", "30.00", 5, shop.getId());
 
         Address address = new Address();
         address.setUserId(buyer.getId());
@@ -153,7 +147,7 @@ class NotificationFlowTest extends ApiTestBase {
         String merchantToken = login("refund_notify_merchant");
 
         assertThat(code(post("/api/cart",
-                Map.of("productId", product.getId(), "quantity", 1), buyerToken))).isEqualTo(200);
+                Map.of("skuId", singleSkuId(product.getId()), "quantity", 1), buyerToken))).isEqualTo(200);
         Map<String, Object> checkout = call(HttpMethod.POST, "/api/orders/checkout",
                 Map.of("addressId", address.getId()), buyerToken, UUID.randomUUID().toString());
         assertThat(code(checkout)).isEqualTo(200);

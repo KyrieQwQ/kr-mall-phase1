@@ -53,13 +53,7 @@ class CartFlowTest extends ApiTestBase {
     }
 
     private Product saveProduct(String name, Long shopId) {
-        Product product = new Product();
-        product.setName(name);
-        product.setPrice(new BigDecimal("19.90"));
-        product.setStock(10);
-        product.setShopId(shopId);
-        product.setActive(true);
-        return productRepository.save(product);
+        return saveSingleSkuProduct(name, "19.90", 10, shopId);
     }
 
     private Shop saveShop(String name) {
@@ -71,7 +65,7 @@ class CartFlowTest extends ApiTestBase {
 
     private void addToCart(Long productId) {
         Map<String, Object> body = new HashMap<>();
-        body.put("productId", productId);
+        body.put("skuId", singleSkuId(productId));
         body.put("quantity", 1);
         assertThat(code(post("/api/cart", body, token))).isEqualTo(200);
     }
@@ -81,11 +75,6 @@ class CartFlowTest extends ApiTestBase {
         Map<String, Object> response = get("/api/cart", token);
         assertThat(code(response)).isEqualTo(200);
         return (List<Map<String, Object>>) response.get("data");
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> productOf(Map<String, Object> item) {
-        return (Map<String, Object>) item.get("product");
     }
 
     @Test
@@ -100,9 +89,8 @@ class CartFlowTest extends ApiTestBase {
 
         Map<Long, String> names = new HashMap<>();
         for (Map<String, Object> item : cartSnapshots()) {
-            Map<String, Object> product = productOf(item);
-            names.put(((Number) product.get("id")).longValue(),
-                    (String) product.get("shopName"));
+            names.put(((Number) item.get("productId")).longValue(),
+                    (String) item.get("shopName"));
         }
 
         assertThat(names.get(platform.getId())).isEqualTo("平台自营");
@@ -117,9 +105,8 @@ class CartFlowTest extends ApiTestBase {
         productRepository.deleteById(product.getId());
 
         Map<String, Object> item = cartSnapshots().get(0);
-        Map<String, Object> snapshot = productOf(item);
-        assertThat(snapshot.get("name")).isEqualTo("商品已下架");
-        assertThat(snapshot.get("available")).isEqualTo(false);
-        assertThat(snapshot.get("shopName")).isNull();
+        assertThat(item.get("name")).isEqualTo("商品已下架");
+        assertThat(item.get("available")).isEqualTo(false);
+        assertThat(item.get("shopName")).isNull();
     }
 }

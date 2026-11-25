@@ -58,4 +58,11 @@ public class CartController {
         cartService.remove(AuthContext.userId(request), id);
         return Result.success();
     }
+
+    /** 清空购物车 */
+    @DeleteMapping
+    public Result<Void> clear(HttpServletRequest request) {
+        cartService.clear(AuthContext.userId(request));
+        return Result.success();
+    }
 }

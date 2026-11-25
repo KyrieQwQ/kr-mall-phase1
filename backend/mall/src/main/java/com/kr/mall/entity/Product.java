@@ -31,23 +31,6 @@ public class Product {
     @Column(name = "sub_title", length = 100)
     private String subTitle;
 
-    /**
-     * 单价，精度 10 位、小数 2 位。
-     * <p>
-     * 多规格改造后该字段不再接受直接写入：它由 SKU 的最低价镜像而来，
-     * 只用于尚未迁移到 SKU 的旧读取路径，V3 迁移会删除该列。
-     */
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal price = BigDecimal.ZERO;
-
-    /**
-     * 库存数量。
-     * <p>
-     * 同 price：由可售 SKU 库存汇总镜像而来，V3 迁移会删除该列。
-     */
-    @Column(nullable = false)
-    private Integer stock = 0;
-
     /** 可售 SKU 的最低价格，列表排序与「¥x 起」展示用 */
     @Column(name = "min_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal minPrice = BigDecimal.ZERO;
@@ -125,10 +108,6 @@ public class Product {
     public void setSales(Integer sales) { this.sales = sales; }
     public Long getBrandId() { return brandId; }
     public void setBrandId(Long brandId) { this.brandId = brandId; }
-    public BigDecimal getPrice() { return price; }
-    public void setPrice(BigDecimal price) { this.price = price; }
-    public Integer getStock() { return stock; }
-    public void setStock(Integer stock) { this.stock = stock; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public Long getCategoryId() { return categoryId; }

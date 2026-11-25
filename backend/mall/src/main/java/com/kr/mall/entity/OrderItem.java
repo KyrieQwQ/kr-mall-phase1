@@ -25,6 +25,14 @@ public class OrderItem {
     @Column(nullable = false)
     private Long productId;
 
+    /** 下单的 SKU：取消与退款的库存回补必须回到这一个规格上 */
+    @Column(name = "sku_id", nullable = false)
+    private Long skuId;
+
+    /** 规格文本快照，例如「黑 / 128GB」；SKU 改名不回溯历史订单 */
+    @Column(name = "sku_spec_text", length = 255)
+    private String skuSpecText;
+
     // 订单商品快照（防止商品被删除/改名后订单数据丢失）
     @Column(length = 100)
     private String productName;
@@ -44,6 +52,10 @@ public class OrderItem {
     public void setOrder(Order order) { this.order = order; }
     public Long getProductId() { return productId; }
     public void setProductId(Long productId) { this.productId = productId; }
+    public Long getSkuId() { return skuId; }
+    public void setSkuId(Long skuId) { this.skuId = skuId; }
+    public String getSkuSpecText() { return skuSpecText; }
+    public void setSkuSpecText(String skuSpecText) { this.skuSpecText = skuSpecText; }
     public String getProductName() { return productName; }
     public void setProductName(String productName) { this.productName = productName; }
     public String getProductImage() { return productImage; }

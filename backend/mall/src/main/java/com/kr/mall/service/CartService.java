@@ -4,12 +4,13 @@ import com.kr.mall.common.BusinessException;
 import com.kr.mall.common.Constants;
 import com.kr.mall.dto.CartItemRequest;
 import com.kr.mall.dto.CartItemView;
-import com.kr.mall.dto.ProductSnapshot;
 import com.kr.mall.entity.CartItem;
 import com.kr.mall.entity.Product;
+import com.kr.mall.entity.ProductSku;
 import com.kr.mall.entity.Shop;
 import com.kr.mall.repository.CartItemRepository;
 import com.kr.mall.repository.ProductRepository;
+import com.kr.mall.repository.ProductSkuRepository;
 import com.kr.mall.repository.ShopRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -26,9 +27,10 @@ import java.util.stream.Collectors;
 /**
  * 购物车服务。
  * <p>
- * 关键改动：
+ * 关键点：
  * <ul>
- *     <li>列表接口一次批量加载商品，返回带商品快照的 DTO，前端不再对每条明细发一次请求；</li>
+ *     <li>购物车的计量单位是 SKU：同一商品的不同规格是两行，同一规格才累加；</li>
+ *     <li>列表接口一次批量加载 SKU 与商品，返回带快照的 DTO，前端不再逐条请求；</li>
  *     <li>数量累加用原子 UPDATE，避免并发加购时后写覆盖先写；</li>
  *     <li>所有「按 id 改/删」都带 userId 条件，杜绝水平越权。</li>
  * </ul>
@@ -41,63 +43,64 @@ public class CartService {
 
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;
+    private final ProductSkuRepository skuRepository;
     private final ShopRepository shopRepository;
 
     public CartService(CartItemRepository cartItemRepository,
                        ProductRepository productRepository,
+                       ProductSkuRepository skuRepository,
                        ShopRepository shopRepository) {
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
+        this.skuRepository = skuRepository;
         this.shopRepository = shopRepository;
     }
 
-    /** 购物车列表：1 次条目查询 + 1 次商品批量查询，彻底消除 N+1 */
+    /** 购物车列表：条目、SKU、商品、店铺各一次批量查询，彻底消除 N+1 */
     @Transactional(readOnly = true)
     public List<CartItemView> list(Long userId) {
         List<CartItem> items = cartItemRepository.findByUserIdOrderByIdAsc(userId);
         if (items.isEmpty()) {
             return List.of();
         }
-        List<Long> productIds = items.stream().map(CartItem::getProductId).distinct().toList();
-        Map<Long, Product> productMap = productRepository.findAllById(productIds).stream()
+        Map<Long, ProductSku> skuMap = skuRepository
+                .findAllById(items.stream().map(CartItem::getSkuId).distinct().toList()).stream()
+                .collect(Collectors.toMap(ProductSku::getId, Function.identity()));
+        Map<Long, Product> productMap = productRepository
+                .findAllById(items.stream().map(CartItem::getProductId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         Map<Long, String> shopNames = shopNamesOf(productMap.values());
 
-        return items.stream().map(item -> {
-            Product p = productMap.get(item.getProductId());
-            ProductSnapshot snapshot = p == null
-                    ? new ProductSnapshot(item.getProductId(), "商品已下架", BigDecimal.ZERO,
-                            0, null, false, null, false, null)
-                    : snapshotOf(p, shopNames);
-            return new CartItemView(item.getId(), item.getProductId(),
-                    item.getQuantity() == null ? 0 : item.getQuantity(), snapshot);
-        }).toList();
+        return items.stream().map(item -> toView(item, skuMap.get(item.getSkuId()),
+                productMap.get(item.getProductId()), shopNames)).toList();
     }
 
-    /** 加入购物车：已存在则累加 */
+    /** 加入购物车：同一 SKU 已存在则累加 */
     @Transactional
     public void add(Long userId, CartItemRequest request) {
         int quantity = request.quantity() == null ? 1 : request.quantity();
-        Product product = productRepository.findById(request.productId())
+        ProductSku sku = skuRepository.findById(request.skuId())
+                .orElseThrow(() -> new BusinessException(400, "规格不存在"));
+        if (!Boolean.TRUE.equals(sku.getActive())) {
+            throw new BusinessException(400, "该规格已下架");
+        }
+        Product product = productRepository.findById(sku.getProductId())
                 .orElseThrow(() -> new BusinessException(400, "商品不存在"));
         if (!Boolean.TRUE.equals(product.getActive())) {
             throw new BusinessException(400, "商品已下架");
         }
 
-        CartItem existing = cartItemRepository
-                .findByUserIdAndProductId(userId, request.productId())
-                .orElse(null);
-
+        CartItem existing = cartItemRepository.findByUserIdAndSkuId(userId, sku.getId()).orElse(null);
         int already = existing == null || existing.getQuantity() == null ? 0 : existing.getQuantity();
         if (already + quantity > Constants.MAX_CART_QUANTITY) {
             throw new BusinessException(400, "单个商品购买数量不能超过 " + Constants.MAX_CART_QUANTITY);
         }
         // 注意：购物车允许数量暂时超过库存（库存可能被他人同时买走），
-        // 真正的库存校验在结算时由原子 UPDATE 完成，避免超卖。
+        // 真正的库存校验在结算时由 SKU 上的原子 UPDATE 完成，避免超卖。
 
         if (existing != null) {
-            // 原子累加：并发加购不会互相覆盖
-            int rows = cartItemRepository.incrementQuantity(existing.getId(), quantity, Constants.MAX_CART_QUANTITY);
+            int rows = cartItemRepository.incrementQuantity(existing.getId(), quantity,
+                    Constants.MAX_CART_QUANTITY);
             if (rows == 0) {
                 throw new BusinessException(400, "单个商品购买数量不能超过 " + Constants.MAX_CART_QUANTITY);
             }
@@ -106,14 +109,16 @@ public class CartService {
 
         CartItem item = new CartItem();
         item.setUserId(userId);
-        item.setProductId(request.productId());
+        item.setProductId(sku.getProductId());
+        item.setSkuId(sku.getId());
+        item.setSpecText(sku.getSpecText());
         item.setQuantity(quantity);
         try {
-            // 依赖 (user_id, product_id) 唯一索引兜底并发插入
+            // 依赖 (user_id, sku_id) 唯一索引兜底并发插入
             cartItemRepository.saveAndFlush(item);
         } catch (DataIntegrityViolationException ex) {
             // 事务会被回滚，提示客户端重试即可；不要在这里继续累加（Session 已不可用）
-            throw new BusinessException(409, "该商品已在购物车中，请刷新后重试");
+            throw new BusinessException(409, "该规格已在购物车中，请刷新后重试");
         }
     }
 
@@ -135,14 +140,30 @@ public class CartService {
         cartItemRepository.delete(item);
     }
 
-    private ProductSnapshot snapshotOf(Product p, Map<Long, String> shopNames) {
-        boolean available = Boolean.TRUE.equals(p.getActive())
-                && p.getStock() != null && p.getStock() > 0;
-        String shopName = p.getShopId() == null
+    /** 清空购物车：一条 DELETE，逐条加载再删是浪费 */
+    @Transactional
+    public void clear(Long userId) {
+        cartItemRepository.deleteAllByUserId(userId);
+    }
+
+    private CartItemView toView(CartItem item, ProductSku sku, Product product,
+                                Map<Long, String> shopNames) {
+        int quantity = item.getQuantity() == null ? 0 : item.getQuantity();
+        if (sku == null || product == null) {
+            return new CartItemView(item.getId(), item.getSkuId(), item.getProductId(),
+                    item.getSpecText(), quantity, BigDecimal.ZERO, 0,
+                    "商品已下架", null, false, false, null, null);
+        }
+        boolean available = Boolean.TRUE.equals(sku.getActive())
+                && Boolean.TRUE.equals(product.getActive())
+                && sku.getStock() != null && sku.getStock() > 0;
+        String shopName = product.getShopId() == null
                 ? PLATFORM_SHOP_NAME
-                : shopNames.getOrDefault(p.getShopId(), UNKNOWN_SHOP_NAME);
-        return new ProductSnapshot(p.getId(), p.getName(), p.getPrice(), p.getStock(),
-                p.getImageUrl(), p.getActive(), p.getShopId(), available, shopName);
+                : shopNames.getOrDefault(product.getShopId(), UNKNOWN_SHOP_NAME);
+        return new CartItemView(item.getId(), sku.getId(), product.getId(),
+                sku.getSpecText(), quantity, sku.getPrice(), sku.getStock(),
+                product.getName(), sku.getImageUrl() != null ? sku.getImageUrl() : product.getImageUrl(),
+                product.getActive(), available, product.getShopId(), shopName);
     }
 
     /** 批量查店铺名：一次查询覆盖整页购物车，避免逐条查店铺造成 N+1 */

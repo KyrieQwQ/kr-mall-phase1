@@ -71,13 +71,7 @@ class MerchantSecurityTest extends ApiTestBase {
     }
 
     private Product saveProduct(String name, Long shopId) {
-        Product product = new Product();
-        product.setName(name);
-        product.setPrice(new BigDecimal("29.90"));
-        product.setStock(10);
-        product.setShopId(shopId);
-        product.setActive(true);
-        return productRepository.save(product);
+        return saveSingleSkuProduct(name, "29.90", 10, shopId);
     }
 
     private String login(String username) {
@@ -148,7 +142,7 @@ class MerchantSecurityTest extends ApiTestBase {
 
         String buyerToken = login("buyer_test");
         assertThat(code(post("/api/cart",
-                Map.of("productId", product.getId(), "quantity", 1), buyerToken))).isEqualTo(200);
+                Map.of("skuId", singleSkuId(product.getId()), "quantity", 1), buyerToken))).isEqualTo(200);
 
         Map<String, Object> checkout = call(HttpMethod.POST, "/api/orders/checkout",
                 Map.of("addressId", address.getId()), buyerToken, UUID.randomUUID().toString());

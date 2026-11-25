@@ -1,5 +1,13 @@
 package com.kr.mall;
 
+import com.kr.mall.entity.Product;
+import com.kr.mall.entity.ProductSku;
+import com.kr.mall.entity.ProductSpecGroup;
+import com.kr.mall.entity.ProductSpecValue;
+import com.kr.mall.repository.ProductRepository;
+import com.kr.mall.repository.ProductSkuRepository;
+import com.kr.mall.repository.ProductSpecGroupRepository;
+import com.kr.mall.repository.ProductSpecValueRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -13,6 +21,8 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -77,5 +87,72 @@ abstract class ApiTestBase {
 
     protected long id(Map<String, Object> data) {
         return ((Number) data.get("id")).longValue();
+    }
+
+    // ------------------------------------------------------------------
+    // 多规格改造后的测试数据准备：价格与库存都在 SKU 上，
+    // 只需要单规格商品的用例统一走这两个辅助方法，避免每个测试各写一遍规格与 SKU。
+    // ------------------------------------------------------------------
+
+    @Autowired
+    protected ProductRepository productRepository;
+
+    @Autowired
+    protected ProductSkuRepository productSkuRepository;
+
+    @Autowired
+    protected ProductSpecGroupRepository productSpecGroupRepository;
+
+    @Autowired
+    protected ProductSpecValueRepository productSpecValueRepository;
+
+    /** 建一个单规格商品：规格组「规格」只有一个值「标准」，价格与库存落在唯一的 SKU 上 */
+    protected Product saveSingleSkuProduct(String name, String price, int stock, Long shopId) {
+        BigDecimal amount = new BigDecimal(price);
+        Product product = new Product();
+        product.setName(name);
+        product.setShopId(shopId);
+        product.setActive(true);
+        product.setMinPrice(amount);
+        product.setMaxPrice(amount);
+        product.setTotalStock(stock);
+        product = productRepository.save(product);
+
+        ProductSpecGroup group = new ProductSpecGroup();
+        group.setProductId(product.getId());
+        group.setName("规格");
+        group.setSort(0);
+        group = productSpecGroupRepository.save(group);
+
+        ProductSpecValue value = new ProductSpecValue();
+        value.setGroupId(group.getId());
+        value.setProductId(product.getId());
+        value.setValue("标准");
+        value.setSort(0);
+        value = productSpecValueRepository.save(value);
+
+        ProductSku sku = new ProductSku();
+        sku.setProductId(product.getId());
+        sku.setSpecKey(String.valueOf(value.getId()));
+        sku.setSpecText("标准");
+        sku.setPrice(amount);
+        sku.setStock(stock);
+        sku.setActive(true);
+        sku.setSpecValueIds(new LinkedHashSet<>(List.of(value.getId())));
+        productSkuRepository.save(sku);
+        return product;
+    }
+
+    /** 单规格商品唯一的 SKU ID */
+    protected Long singleSkuId(Long productId) {
+        return productSkuRepository.findByProductIdOrderByIdAsc(productId).stream()
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("商品没有 SKU：" + productId))
+                .getId();
+    }
+
+    /** 单规格商品唯一 SKU 的当前库存 */
+    protected int singleSkuStock(Long productId) {
+        return productSkuRepository.findById(singleSkuId(productId)).orElseThrow().getStock();
     }
 }

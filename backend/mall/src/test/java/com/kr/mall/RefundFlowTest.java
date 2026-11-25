@@ -78,13 +78,7 @@ class RefundFlowTest extends ApiTestBase {
         saveUser("refund_merchant_b", "MERCHANT", shopB.getId());
         saveUser("refund_admin", "ADMIN", null);
 
-        product = new Product();
-        product.setName("可退款商品");
-        product.setPrice(new BigDecimal("50.00"));
-        product.setStock(10);
-        product.setShopId(shopA.getId());
-        product.setActive(true);
-        product = productRepository.save(product);
+        product = saveSingleSkuProduct("可退款商品", "50.00", 10, shopA.getId());
 
         address = new Address();
         address.setUserId(buyer.getId());
@@ -143,7 +137,7 @@ class RefundFlowTest extends ApiTestBase {
     @SuppressWarnings("unchecked")
     private Long placePaidOrder() {
         Map<String, Object> cart = new HashMap<>();
-        cart.put("productId", product.getId());
+        cart.put("skuId", singleSkuId(product.getId()));
         cart.put("quantity", 2);
         assertThat(code(post("/api/cart", cart, buyerToken))).isEqualTo(200);
 
@@ -182,7 +176,7 @@ class RefundFlowTest extends ApiTestBase {
     }
 
     private int stock() {
-        return productRepository.findById(product.getId()).orElseThrow().getStock();
+        return singleSkuStock(product.getId());
     }
 
     private String couponStatus() {
@@ -211,7 +205,7 @@ class RefundFlowTest extends ApiTestBase {
     @DisplayName("未支付订单不能申请退款")
     void apply_unpaidOrder_rejected() {
         Map<String, Object> cart = new HashMap<>();
-        cart.put("productId", product.getId());
+        cart.put("skuId", singleSkuId(product.getId()));
         cart.put("quantity", 1);
         assertThat(code(post("/api/cart", cart, buyerToken))).isEqualTo(200);
         Map<String, Object> checkout = call(HttpMethod.POST, "/api/orders/checkout",

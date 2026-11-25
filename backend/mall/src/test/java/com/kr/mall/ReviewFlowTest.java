@@ -74,13 +74,7 @@ class ReviewFlowTest extends ApiTestBase {
     // ------------------------------------------------------------------ 工具
 
     private Product saveProduct(String name, String price) {
-        Product product = new Product();
-        product.setName(name);
-        product.setPrice(new BigDecimal(price));
-        product.setStock(10);
-        product.setShopId(1L);
-        product.setActive(true);
-        return productRepository.save(product);
+        return saveSingleSkuProduct(name, price, 10, 1L);
     }
 
     private User saveUser(String username) {
@@ -110,7 +104,7 @@ class ReviewFlowTest extends ApiTestBase {
 
     private void addToCart(String token, Long productId) {
         Map<String, Object> body = new HashMap<>();
-        body.put("productId", productId);
+        body.put("skuId", singleSkuId(productId));
         body.put("quantity", 1);
         assertThat(code(post("/api/cart", body, token))).isEqualTo(200);
     }

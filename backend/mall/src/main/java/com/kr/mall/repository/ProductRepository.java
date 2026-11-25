@@ -13,40 +13,28 @@ import java.util.List;
 /**
  * 商品数据访问层。
  * <p>
- * 库存扣减是本项目并发安全的核心：
- * <ul>
- *     <li>「判断库存是否充足」和「扣减」必须在同一条 UPDATE 里完成，
- *         由数据库行锁保证不会出现两个请求都判断为充足、然后各扣一次的超卖；</li>
- *     <li>乐观锁版本号同步 +1，后台上架/改库存时如果读到旧版本，会在提交时被拒绝，
- *         不会把并发下单扣掉的库存又覆盖回去。</li>
- * </ul>
- */
+ * 真正的防超卖发生在 SKU 上（见 ProductSkuRepository）；
+ * 这里的聚合库存只做展示同步，用同一条 UPDATE 保证「判断 + 扣减」原子完成，不会扣成负数。
+  */
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
     /**
-     * 原子扣减库存。
+     * 扣减商品聚合库存（展示用，不承担防超卖）。
      * <p>
-     * WHERE stock &gt;= :quantity 是防超卖的关键；返回 0 表示库存不足、商品已下架或不存在。
-     * <p>
-     * flushAutomatically：先把挂起的实体变更刷盘（例如优惠券核销），保证语义顺序；
-     * clearAutomatically：清空持久化上下文，避免后续读到扣减前的旧快照。
-     * 因此调用方必须在扣减**之前**把需要的商品字段（名称/价格/图片）复制出来。
+     * 真正的防超卖在 ProductSkuRepository.deductStock；这里只是把总库存同步减掉，
+     * 之所以允许钳到 0 而不报错，是因为聚合库存只用于展示与「是否还有货」的判断。
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Product p set p.stock = p.stock - :quantity, p.version = p.version + 1 "
-            + "where p.id = :productId and p.stock >= :quantity and p.active = true")
-    int deductStock(@Param("productId") Long productId, @Param("quantity") int quantity);
+    @Query("update Product p set p.totalStock = "
+            + "case when p.totalStock >= :quantity then p.totalStock - :quantity else 0 end, "
+            + "p.version = p.version + 1 where p.id = :productId")
+    int decreaseTotalStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 
-    /**
-     * 回补库存（取消订单时用）。
-     * <p>
-     * 必须是加法而不是「读出来再写回去」，否则并发取消/并发下单会互相覆盖。
-     * 幂等由调用方保证：只有状态成功迁移为 CANCELLED 的那一次才会调用本方法。
-     */
+    /** 回补商品聚合库存（取消订单、退款时用），必须是加法而不是读改写 */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Product p set p.stock = p.stock + :quantity, p.version = p.version + 1 "
+    @Query("update Product p set p.totalStock = p.totalStock + :quantity, p.version = p.version + 1 "
             + "where p.id = :productId")
-    int restoreStock(@Param("productId") Long productId, @Param("quantity") int quantity);
+    int increaseTotalStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 
     /**
      * 前台商品分页查询（只查上架商品）。

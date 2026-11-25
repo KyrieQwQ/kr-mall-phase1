@@ -11,6 +11,7 @@ import com.kr.mall.entity.OrderStatus;
 import com.kr.mall.entity.Refund;
 import com.kr.mall.repository.OrderRepository;
 import com.kr.mall.repository.ProductRepository;
+import com.kr.mall.repository.ProductSkuRepository;
 import com.kr.mall.repository.RefundRepository;
 import com.kr.mall.repository.UserCouponRepository;
 import org.slf4j.Logger;
@@ -51,17 +52,20 @@ public class RefundService {
     private final RefundRepository refundRepository;
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+    private final ProductSkuRepository skuRepository;
     private final UserCouponRepository userCouponRepository;
     private final NotificationService notificationService;
 
     public RefundService(RefundRepository refundRepository,
                          OrderRepository orderRepository,
                          ProductRepository productRepository,
+                         ProductSkuRepository skuRepository,
                          UserCouponRepository userCouponRepository,
                          NotificationService notificationService) {
         this.refundRepository = refundRepository;
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
+        this.skuRepository = skuRepository;
         this.userCouponRepository = userCouponRepository;
         this.notificationService = notificationService;
     }
@@ -363,13 +367,21 @@ public class RefundService {
         }
     }
 
+    /**
+     * 回补库存：先按 skuId 升序回到具体规格，再同步商品聚合库存。
+     * 回补失败只记日志不中断退款流程——钱已经退了，库存异常不能把人卡住。
+     */
     private void restoreStock(Long orderId, List<OrderItem> items) {
-        for (OrderItem item : items) {
-            int restored = productRepository.restoreStock(item.getProductId(), item.getQuantity());
+        List<OrderItem> ordered = new ArrayList<>(items);
+        ordered.sort(Comparator.comparing(OrderItem::getSkuId));
+        for (OrderItem item : ordered) {
+            int restored = skuRepository.restoreStock(item.getSkuId(), item.getQuantity());
             if (restored == 0) {
-                log.warn("退款回补库存失败，商品可能已删除：orderId={}, productId={}",
-                        orderId, item.getProductId());
+                log.warn("退款回补库存失败，SKU 可能已删除：orderId={}, skuId={}",
+                        orderId, item.getSkuId());
+                continue;
             }
+            productRepository.increaseTotalStock(item.getProductId(), item.getQuantity());
         }
     }
 

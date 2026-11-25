@@ -88,18 +88,12 @@ class OrderFlowTest extends ApiTestBase {
     // ------------------------------------------------------------------ 工具
 
     private Product saveProduct(String name, String price, int stock, Long shopId) {
-        Product p = new Product();
-        p.setName(name);
-        p.setPrice(new BigDecimal(price));
-        p.setStock(stock);
-        p.setShopId(shopId);
-        p.setActive(true);
-        return productRepository.save(p);
+        return saveSingleSkuProduct(name, price, stock, shopId);
     }
 
     private void addToCart(Long productId, int quantity) {
         Map<String, Object> body = new HashMap<>();
-        body.put("productId", productId);
+        body.put("skuId", singleSkuId(productId));
         body.put("quantity", quantity);
         assertThat(code(post("/api/cart", body, token))).isEqualTo(200);
     }
@@ -114,7 +108,7 @@ class OrderFlowTest extends ApiTestBase {
     }
 
     private int stockOf(Product product) {
-        return productRepository.findById(product.getId()).orElseThrow().getStock();
+        return singleSkuStock(product.getId());
     }
 
     private String couponStatus() {

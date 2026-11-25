@@ -349,8 +349,6 @@ public class ProductWriteService {
 
     /**
      * 用可售 SKU 重算商品的聚合价格与库存。
-     * <p>
-     * price / stock 是旧读取路径的镜像字段，V3 迁移删除；min/max/total 是买家端真正使用的聚合值。
      */
     private void refreshAggregates(Product product, List<ProductSku> activeSkus) {
         BigDecimal min = null;
@@ -365,13 +363,9 @@ public class ProductWriteService {
                 totalStock += sku.getStock();
             }
         }
-        BigDecimal low = min == null ? BigDecimal.ZERO : min;
-        BigDecimal high = max == null ? BigDecimal.ZERO : max;
-        product.setMinPrice(low);
-        product.setMaxPrice(high);
+        product.setMinPrice(min == null ? BigDecimal.ZERO : min);
+        product.setMaxPrice(max == null ? BigDecimal.ZERO : max);
         product.setTotalStock(totalStock);
-        product.setPrice(low);
-        product.setStock(totalStock);
         productRepository.save(product);
     }
 
