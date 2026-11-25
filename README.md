@@ -63,20 +63,23 @@ docs/             设计体系、部署、路线图、一期计划
 
 ## 快速开始（全 Docker）
 
-宿主只需要 Docker 与浏览器。**端口不是默认值**：本机同时跑着别的商城开发栈，默认端口被占用。
+宿主只需要 Docker 与浏览器。
 
 ```bash
 cp .env.example .env          # 首次：把 JWT_SECRET 换成 openssl rand -hex 32 的结果
 docker compose up -d --build
 ```
 
-| 服务 | 宿主地址 | 容器内 |
+| 服务 | 地址 | 容器内 |
 |---|---|---|
-| 前端（Vite） | http://localhost:25173 | 5173 |
-| 后端 API | http://localhost:28088 | 8088 |
-| MySQL | 127.0.0.1:23306 | 3306 |
-| Redis | 127.0.0.1:26379 | 6379 |
-| JDWP 调试 | localhost:25005 | 5005 |
+| 前端（Vite） | http://localhost:15173 | 5173 |
+| 后端 API | http://localhost:18088 | 8088 |
+| MySQL | 127.0.0.1:13306 | 3306 |
+| Redis | 127.0.0.1:16379 | 6379 |
+| JDWP 调试 | localhost:15005 | 5005 |
+
+> 宿主端口统一在默认端口前加 `1`，表示这是**一期**项目；容器内仍是标准端口，容器之间用服务名互访。
+> 二期若并行开发，宿主端口加 `2` 即可，不需要改容器内部。
 
 表结构由后端启动时的 Flyway 迁移创建；`dev` profile 会加载 `data.sql` 演示数据（默认 profile 与生产都不加载）。
 

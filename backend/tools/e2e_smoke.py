@@ -7,7 +7,7 @@
 用法（在 Docker 里跑，宿主不需要 Python 依赖）：
     docker compose --profile tools run --rm backend-test python3 /workspace/../tools/e2e_smoke.py
 
-或者在本机（要求能访问 http://127.0.0.1:28088）：
+或者在本机（要求能访问 http://127.0.0.1:18088）：
     python backend/tools/e2e_smoke.py
 """
 import json
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-BASE = "http://127.0.0.1:28088"
+BASE = "http://127.0.0.1:18088"
 
 
 def call(method, path, body=None, token=None, request_id=None):

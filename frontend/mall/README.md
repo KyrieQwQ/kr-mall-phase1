@@ -6,7 +6,7 @@ Vue 3 + Vite + Element Plus 前端工程。完整说明（启动、环境变量�
 
 ```bash
 npm install     # 安装依赖
-npm run dev     # 开发服务器 http://localhost:25173（/api 代理到 localhost:28088）
+npm run dev     # 开发服务器 http://localhost:15173（/api 代理到 localhost:18088）
 npm run build   # 生产构建，产物在 dist/
 npm run preview # 预览构建产物
 ```

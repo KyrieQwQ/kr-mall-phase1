@@ -6,14 +6,14 @@
 
 | 服务 | 容器 | 宿主端口 | 说明 |
 |---|---|---|---|
-| mysql | `kr-mysql-dev` | 23306 | 首次启动由 Flyway 建表 |
-| redis | `kr-redis-dev` | 26379 | 幂等存储、调度锁、登录限流 |
-| backend | `kr-backend-dev` | 28088、25005 | `mvn spring-boot:run`，源码 bind mount + devtools |
-| frontend | `kr-frontend-dev` | 25173 | Vite dev server，`/api` 代理到 backend |
+| mysql | `kr-mysql-dev` | 13306 | 首次启动由 Flyway 建表 |
+| redis | `kr-redis-dev` | 16379 | 幂等存储、调度锁、登录限流 |
+| backend | `kr-backend-dev` | 18088、15005 | `mvn spring-boot:run`，源码 bind mount + devtools |
+| frontend | `kr-frontend-dev` | 15173 | Vite dev server，`/api` 代理到 backend |
 | backend-test | 一次性 | — | `profiles: ["tools"]`，独立的 target 卷 |
 
-端口不是默认值：本机同时跑着另外两套商城开发栈，5173/8088/3306/6379 都被占用。
-容器之间仍然用标准端口互访（`mysql:3306`、`backend:8088`），只有宿主映射变了。
+宿主端口统一在默认端口前加 `1`（一期项目），容器内仍是标准端口。
+所有端口都只绑 `127.0.0.1`；容器之间用服务名互访（`mysql:3306`、`backend:8088`），不受宿主映射影响。
 
 ## 为什么依赖放在命名卷里
 
