@@ -99,6 +99,8 @@ docker compose --profile tools run --rm backend-test              # 后端测试
 docker compose --profile tools run --rm backend-test mvn -B test -Dtest=SkuOrderFlowTest
 docker exec kr-frontend-dev pnpm build        # 前端构建
 docker exec kr-frontend-dev pnpm test:unit    # 前端单测
+docker exec kr-frontend-dev pnpm lint         # 前端静态检查（warning 不阻断）
+docker exec kr-frontend-dev pnpm format       # Prettier 格式化
 docker exec -it kr-mysql-dev mysql -uroot -p kr_mall   # 进库
 docker compose down                           # 停止（保留数据卷）
 ```
@@ -155,7 +157,8 @@ NotificationFlowTest / AddressFlowTest / MerchantOnboardingTest / MerchantSecuri
 SkuProductCrudTest / SkuOrderFlowTest / ChannelFilterTest / CompareTest
 ```
 
-共 65 个用例。前端 Vitest 覆盖 `useSkuMatrix`（规格矩阵）与 `useFilterQuery`（URL ↔ 筛选对象），共 15 条。
+共 65 个用例。前端 Vitest 覆盖 `useSkuMatrix`（规格矩阵）与 `useFilterQuery`（URL ↔ 筛选对象），共 15 条；
+`pnpm lint` 用 ESLint 9 + eslint-plugin-vue，rule 以 warning 输出为主，不阻断构建。
 
 ## 文档
 

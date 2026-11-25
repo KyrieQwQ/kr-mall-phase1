@@ -70,7 +70,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Odometer, DataAnalysis, Goods, PriceTag, Tickets, Setting, RefreshLeft } from '@element-plus/icons-vue'
+import { Odometer, DataAnalysis, Goods, Tickets, Setting, RefreshLeft  } from '@element-plus/icons-vue'
 import { useUserStore } from '../../stores/user'
 import { useNotificationStore } from '../../stores/notification'
 import { useLogout } from '../../composables/useLogout'

@@ -9,7 +9,7 @@
         <el-radio-button :label="90">近 90 天</el-radio-button>
       </el-radio-group>
       <span class="toolbar__hint">
-        数据更新时间：{{ data.generatedAt || '—' }}　统计口径：已支付及之后状态，金额为实付
+        数据更新时间：{{ data.generatedAt || '—' }} 统计口径：已支付及之后状态，金额为实付
       </span>
     </div>
 

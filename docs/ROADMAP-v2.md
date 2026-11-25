@@ -69,7 +69,7 @@
 | 5 | 规格组与规格值只增不删 | 库里会累积不再被任何 SKU 使用的规格值行 | 加一个清理任务，删除无 SKU 引用的规格值 | 半天 |
 | 6 | 后台商品详情只返回可售 SKU | 被软删的组合在后台看不到，需要重新勾选规格值才会复活 | 后台详情增加 `includeInactive` 参数 | 半天 |
 | 7 | `products.total_stock` 只是 SKU 库存的镜像 | 极端并发下展示值可能与 SKU 之和不一致（不影响防超卖） | 展示时改为实时聚合，或接受这点误差 | 半天 |
-| 8 | 没有 ESLint / Prettier / CI | 代码风格靠约定，没有自动门禁 | 补 ESLint + Prettier + GitHub Actions（`mvn test` + `pnpm build` + `pnpm test:unit`） | 1 天 |
+| 8 | 有 ESLint + Prettier，但没有 CI | 检查靠人手动跑，合并前没有自动门禁 | 补 GitHub Actions：`mvn test` + `pnpm lint` + `pnpm test:unit` + `pnpm build` | 半天 |
 | 9 | 演示商品图仍是 Pexels 素材 | 不能用于商业发布 | 换成自有商品图 | 内容侧 |
 | 10 | 购物车只能全车结算 | 与京东体验有差距 | 二期 P0 已列 | 见上表 |
 
