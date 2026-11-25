@@ -3,25 +3,22 @@ package com.kr.mall.service;
 import com.kr.mall.common.BusinessException;
 import com.kr.mall.common.Constants;
 import com.kr.mall.common.PageResult;
+import com.kr.mall.entity.Category;
 import com.kr.mall.common.Paging;
 import com.kr.mall.dto.CategoryRequest;
-import com.kr.mall.dto.CategoryView;
+import com.kr.mall.dto.CategoryTreeView;
 import com.kr.mall.dto.OrderView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.UserView;
-import com.kr.mall.entity.Category;
 import com.kr.mall.entity.Order;
 import com.kr.mall.entity.OrderStatus;
 import com.kr.mall.entity.Shop;
 import com.kr.mall.entity.User;
-import com.kr.mall.repository.CategoryRepository;
 import com.kr.mall.repository.OrderRepository;
-import com.kr.mall.repository.ProductRepository;
 import com.kr.mall.repository.ShopRepository;
 import com.kr.mall.repository.UserRepository;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,29 +49,26 @@ public class AdminService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final ShopRepository shopRepository;
-    private final CategoryRepository categoryRepository;
-    private final ProductRepository productRepository;
     private final ProductQueryService productQueryService;
     private final ProductWriteService productWriteService;
+    private final CategoryService categoryService;
     private final OrderViewAssembler orderViewAssembler;
     private final NotificationService notificationService;
 
     public AdminService(OrderRepository orderRepository,
                         UserRepository userRepository,
                         ShopRepository shopRepository,
-                        CategoryRepository categoryRepository,
-                        ProductRepository productRepository,
                         ProductQueryService productQueryService,
                         ProductWriteService productWriteService,
+                        CategoryService categoryService,
                         OrderViewAssembler orderViewAssembler,
                         NotificationService notificationService) {
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.shopRepository = shopRepository;
-        this.categoryRepository = categoryRepository;
-        this.productRepository = productRepository;
         this.productQueryService = productQueryService;
         this.productWriteService = productWriteService;
+        this.categoryService = categoryService;
         this.orderViewAssembler = orderViewAssembler;
         this.notificationService = notificationService;
     }
@@ -99,43 +93,25 @@ public class AdminService {
 
     // ---------------- 分类 ----------------
 
-    /** 分类列表 + 每个分类的商品数（一次 group by 查询，不在前端统计） */
+    /** 分类树（两级）+ 每个分类的商品数 */
     @Transactional(readOnly = true)
-    public List<CategoryView> categories() {
-        Map<Long, Long> counts = new HashMap<>();
-        for (Object[] row : productRepository.countGroupByCategory()) {
-            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
-        }
-        return categoryRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
-                .map(c -> CategoryView.from(c, counts.getOrDefault(c.getId(), 0L)))
-                .toList();
+    public List<CategoryTreeView> categories() {
+        return categoryService.tree();
     }
 
     @Transactional
     public Category addCategory(CategoryRequest request) {
-        // 平台新增的是公共分类（shopId = null）
-        return categoryRepository.save(Category.of(request.name(), request.icon(), null));
+        return categoryService.create(request);
     }
 
     @Transactional
     public Category updateCategory(Long categoryId, CategoryRequest request) {
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new BusinessException(404, "分类不存在"));
-        category.setName(request.name().trim());
-        category.setIcon(request.icon());
-        // 不修改 shopId：平台管理员编辑不应把商家私有分类变成公共分类
-        // 托管实体由脏检查落库，不额外 save
-        return category;
+        return categoryService.update(categoryId, request);
     }
 
     @Transactional
     public void deleteCategory(Long categoryId) {
-        if (!categoryRepository.existsById(categoryId)) {
-            throw new BusinessException(404, "分类不存在");
-        }
-        // 先把关联商品置为未分类，避免删除后出现悬空 categoryId
-        productRepository.clearCategory(categoryId);
-        categoryRepository.deleteById(categoryId);
+        categoryService.delete(categoryId);
     }
 
     // ---------------- 订单 ----------------

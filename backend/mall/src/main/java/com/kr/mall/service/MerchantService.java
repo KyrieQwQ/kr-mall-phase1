@@ -3,17 +3,14 @@ package com.kr.mall.service;
 import com.kr.mall.common.BusinessException;
 import com.kr.mall.common.PageResult;
 import com.kr.mall.common.Paging;
-import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.ShopUpdateRequest;
-import com.kr.mall.entity.Category;
 import com.kr.mall.entity.Order;
 import com.kr.mall.entity.OrderStatus;
 import com.kr.mall.entity.Shop;
-import com.kr.mall.repository.CategoryRepository;
 import com.kr.mall.repository.OrderRepository;
 import com.kr.mall.repository.ProductRepository;
 import com.kr.mall.repository.ShopRepository;
@@ -40,7 +37,6 @@ public class MerchantService {
 
     private final OrderRepository orderRepository;
     private final ShopRepository shopRepository;
-    private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final ProductQueryService productQueryService;
     private final ProductWriteService productWriteService;
@@ -48,14 +44,12 @@ public class MerchantService {
 
     public MerchantService(OrderRepository orderRepository,
                            ShopRepository shopRepository,
-                           CategoryRepository categoryRepository,
                            ProductRepository productRepository,
                            ProductQueryService productQueryService,
                            ProductWriteService productWriteService,
                            OrderViewAssembler orderViewAssembler) {
         this.orderRepository = orderRepository;
         this.shopRepository = shopRepository;
-        this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.productQueryService = productQueryService;
         this.productWriteService = productWriteService;
@@ -134,31 +128,5 @@ public class MerchantService {
         shop.setDescription(request.description());
         // 托管实体由脏检查落库，不额外 save
         return shop;
-    }
-
-    // ---------------- 分类 ----------------
-
-    @Transactional(readOnly = true)
-    public List<Category> categories(Long shopId) {
-        return categoryRepository.findByShopIdIsNullOrShopIdOrderByIdAsc(shopId);
-    }
-
-    @Transactional
-    public Category addCategory(Long shopId, CategoryRequest request) {
-        return categoryRepository.save(Category.of(request.name(), request.icon(), shopId));
-    }
-
-    /** 只能删自己店铺的私有分类；公共分类和别家分类一律拒绝 */
-    @Transactional
-    public void deleteCategory(Long shopId, Long categoryId) {
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new BusinessException(404, "分类不存在"));
-        if (category.getShopId() == null || !category.getShopId().equals(shopId)) {
-            throw new BusinessException(403, "无法删除公共分类或其他店铺的分类");
-        }
-        if (productRepository.countByCategoryId(categoryId) > 0) {
-            throw new BusinessException(400, "该分类下还有商品，请先调整商品分类");
-        }
-        categoryRepository.delete(category);
     }
 }

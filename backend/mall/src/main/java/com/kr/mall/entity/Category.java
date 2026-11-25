@@ -6,42 +6,54 @@ import jakarta.persistence.*;
  * 商品分类实体：对应数据库表 categories。
  * 商品通过 categoryId 逻辑关联到本类，不做物理外键约束。
  * <p>
- * B2B2C 模式下：shopId 为 null 表示平台公共分类；
- * shopId 有值表示某个商家自建的店铺专有分类。
+ * 两级结构：parentId 为 null 是一级分类（频道），有值的是二级分类（商品只能挂二级）。
+ * slug 用于 URL，例如 /c/digital；改名不会改变链接。
  */
 @Entity
-@Table(name = "categories")
+@Table(name = "categories", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_categories_slug", columnNames = "slug")
+})
 public class Category {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** 分类名（如：毛绒玩具、生活用品） */
+    /** 分类名（如：数码、耳机音箱） */
     @Column(nullable = false, length = 50)
     private String name;
 
-    /** 分类图标，存 emoji（如 🧸 ☕），前端直接渲染 */
+    /** URL 标识，全局唯一；为空表示该分类还没有可访问的频道页 */
+    @Column(length = 64)
+    private String slug;
+
+    /** 分类图标，存 emoji（如 🎧 🔌），前端直接渲染 */
     @Column(length = 50)
     private String icon;
 
-    /** 归属店铺 ID；null 表示平台公共分类 */
-    private Long shopId;
+    /** 频道图，一级分类在首页楼层使用 */
+    @Column(length = 500)
+    private String image;
 
-    /** 创建分类：管理员传 shopId = null（公共分类），商家传自己的店铺 ID */
-    public static Category of(String name, String icon, Long shopId) {
-        Category category = new Category();
-        category.setName(name.trim());
-        category.setIcon(icon);
-        category.setShopId(shopId);
-        return category;
-    }
+    /** 上级分类 ID；null 表示一级分类 */
+    @Column(name = "parent_id")
+    private Long parentId;
+
+    /** 排序值，越小越靠前 */
+    @Column(nullable = false)
+    private Integer sort = 0;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
     public String getIcon() { return icon; }
     public void setIcon(String icon) { this.icon = icon; }
-    public Long getShopId() { return shopId; }
-    public void setShopId(Long shopId) { this.shopId = shopId; }
+    public String getImage() { return image; }
+    public void setImage(String image) { this.image = image; }
+    public Long getParentId() { return parentId; }
+    public void setParentId(Long parentId) { this.parentId = parentId; }
+    public Integer getSort() { return sort; }
+    public void setSort(Integer sort) { this.sort = sort; }
 }

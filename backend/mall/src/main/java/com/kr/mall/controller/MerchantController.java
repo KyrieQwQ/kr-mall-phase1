@@ -4,7 +4,6 @@ import com.kr.mall.common.AuthContext;
 import com.kr.mall.common.PageResult;
 import com.kr.mall.common.Result;
 import com.kr.mall.dto.AnalyticsView;
-import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
 import com.kr.mall.dto.ProductSaveRequest;
@@ -12,7 +11,6 @@ import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.RefundDecisionRequest;
 import com.kr.mall.dto.RefundView;
 import com.kr.mall.dto.ShopUpdateRequest;
-import com.kr.mall.entity.Category;
 import com.kr.mall.entity.Shop;
 import com.kr.mall.service.AnalyticsService;
 import com.kr.mall.service.MerchantService;
@@ -161,24 +159,5 @@ public class MerchantController {
     public Result<Shop> updateShop(@Valid @RequestBody ShopUpdateRequest body,
                                    HttpServletRequest request) {
         return Result.success(merchantService.updateShop(AuthContext.shopId(request), body));
-    }
-
-    // ---------------- 分类 ----------------
-
-    @GetMapping("/categories")
-    public Result<List<Category>> categories(HttpServletRequest request) {
-        return Result.success(merchantService.categories(AuthContext.shopId(request)));
-    }
-
-    @PostMapping("/categories")
-    public Result<Category> addCategory(@Valid @RequestBody CategoryRequest body,
-                                        HttpServletRequest request) {
-        return Result.success(merchantService.addCategory(AuthContext.shopId(request), body));
-    }
-
-    @DeleteMapping("/categories/{id}")
-    public Result<Void> deleteCategory(@PathVariable Long id, HttpServletRequest request) {
-        merchantService.deleteCategory(AuthContext.shopId(request), id);
-        return Result.success();
     }
 }

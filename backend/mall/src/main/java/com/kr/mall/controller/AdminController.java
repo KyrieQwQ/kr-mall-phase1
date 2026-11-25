@@ -3,7 +3,7 @@ package com.kr.mall.controller;
 import com.kr.mall.common.PageResult;
 import com.kr.mall.common.Result;
 import com.kr.mall.dto.CategoryRequest;
-import com.kr.mall.dto.CategoryView;
+import com.kr.mall.dto.CategoryTreeView;
 import com.kr.mall.dto.OrderView;
 import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
@@ -12,7 +12,11 @@ import com.kr.mall.dto.RefundView;
 import com.kr.mall.dto.UserView;
 import com.kr.mall.entity.Category;
 import com.kr.mall.entity.Shop;
+import com.kr.mall.dto.BrandRequest;
+import com.kr.mall.dto.BrandView;
+import com.kr.mall.entity.Brand;
 import com.kr.mall.service.AdminService;
+import com.kr.mall.service.BrandService;
 import com.kr.mall.service.RefundService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,10 +42,13 @@ public class AdminController {
 
     private final AdminService adminService;
     private final RefundService refundService;
+    private final BrandService brandService;
 
-    public AdminController(AdminService adminService, RefundService refundService) {
+    public AdminController(AdminService adminService, RefundService refundService,
+                           BrandService brandService) {
         this.adminService = adminService;
         this.refundService = refundService;
+        this.brandService = brandService;
     }
 
     // ---------------- 商品 ----------------
@@ -73,7 +80,7 @@ public class AdminController {
     // ---------------- 分类 ----------------
 
     @GetMapping("/categories")
-    public Result<List<CategoryView>> categories() {
+    public Result<List<CategoryTreeView>> categories() {
         return Result.success(adminService.categories());
     }
 
@@ -91,6 +98,31 @@ public class AdminController {
     @DeleteMapping("/categories/{id}")
     public Result<Void> deleteCategory(@PathVariable Long id) {
         adminService.deleteCategory(id);
+        return Result.success();
+    }
+
+
+    // ---------------- 品牌 ----------------
+
+    @GetMapping("/brands")
+    public Result<List<BrandView>> brands() {
+        return Result.success(brandService.listAll());
+    }
+
+    @PostMapping("/brands")
+    public Result<Brand> addBrand(@Valid @RequestBody BrandRequest body) {
+        return Result.success(brandService.create(body));
+    }
+
+    @PutMapping("/brands/{id}")
+    public Result<Brand> updateBrand(@PathVariable Long id,
+                                     @Valid @RequestBody BrandRequest body) {
+        return Result.success(brandService.update(id, body));
+    }
+
+    @DeleteMapping("/brands/{id}")
+    public Result<Void> deleteBrand(@PathVariable Long id) {
+        brandService.delete(id);
         return Result.success();
     }
 

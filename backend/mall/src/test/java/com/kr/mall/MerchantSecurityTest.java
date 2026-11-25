@@ -1,7 +1,6 @@
 package com.kr.mall;
 
 import com.kr.mall.entity.Address;
-import com.kr.mall.entity.Category;
 import com.kr.mall.entity.Product;
 import com.kr.mall.entity.Shop;
 import com.kr.mall.entity.User;
@@ -110,20 +109,6 @@ class MerchantSecurityTest extends ApiTestBase {
 
         assertThat(productRepository.findById(productB.getId()).orElseThrow().getName())
                 .isEqualTo("B 店商品");
-    }
-
-    @Test
-    @DisplayName("商家不能删除公共分类")
-    void merchant_cannotDeletePublicCategory() {
-        Shop shopA = saveShop("A 店");
-        saveUser("merchant_a2", "MERCHANT", shopA.getId());
-        Category publicCategory = categoryRepository.save(Category.of("公共分类", "📦", null));
-        String tokenA = login("merchant_a2");
-
-        assertThat(code(call(HttpMethod.DELETE,
-                "/api/merchant/categories/" + publicCategory.getId(),
-                null, tokenA, null))).isEqualTo(403);
-        assertThat(categoryRepository.existsById(publicCategory.getId())).isTrue();
     }
 
     @Test

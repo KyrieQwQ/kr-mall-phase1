@@ -4,18 +4,24 @@ import com.kr.mall.entity.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 分类数据访问层。
  * <p>
- * 注意：前台分类列表必须只返回平台公共分类（shopId 为 null），
- * 否则会把商家的私有分类泄露给所有访客。
+ * 两级结构：parentId 为空是一级（频道），否则是二级。
  */
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
-    /** 平台公共分类（前台可见） */
-    List<Category> findByShopIdIsNullOrderByIdAsc();
+    /** 一级分类，按排序值升序 */
+    List<Category> findByParentIdIsNullOrderBySortAscIdAsc();
 
-    /** 平台公共分类 + 当前商家的私有分类（商家后台可见） */
-    List<Category> findByShopIdIsNullOrShopIdOrderByIdAsc(Long shopId);
+    /** 某个一级分类下的二级分类 */
+    List<Category> findByParentIdOrderBySortAscIdAsc(Long parentId);
+
+    Optional<Category> findBySlug(String slug);
+
+    boolean existsBySlugAndIdNot(String slug, Long id);
+
+    long countByParentId(Long parentId);
 }

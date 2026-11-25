@@ -76,7 +76,7 @@ public class ProductWriteService {
 
     @Transactional
     public Product createForMerchant(Long shopId, ProductSaveRequest request) {
-        validateCategory(request.categoryId(), shopId);
+        validateCategory(request.categoryId());
         Product product = new Product();
         product.setShopId(shopId);
         product.setActive(Boolean.TRUE.equals(request.active()));
@@ -89,7 +89,7 @@ public class ProductWriteService {
     @Transactional
     public Product updateForMerchant(Long shopId, Long productId, ProductSaveRequest request) {
         Product product = requireOwnedProduct(shopId, productId);
-        validateCategory(request.categoryId(), shopId);
+        validateCategory(request.categoryId());
         applyBasicFields(product, request, false);
         syncCatalog(product, request);
         return product;
@@ -104,7 +104,7 @@ public class ProductWriteService {
 
     @Transactional
     public Product createForAdmin(ProductSaveRequest request) {
-        validateCategory(request.categoryId(), null);
+        validateCategory(request.categoryId());
         Product product = new Product();
         // 管理员创建的商品归平台自营（shopId = null）
         product.setShopId(null);
@@ -119,7 +119,7 @@ public class ProductWriteService {
     public Product updateForAdmin(Long productId, ProductSaveRequest request) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new BusinessException(404, "商品不存在"));
-        validateCategory(request.categoryId(), null);
+        validateCategory(request.categoryId());
         applyBasicFields(product, request, false);
         syncCatalog(product, request);
         return product;
@@ -146,19 +146,16 @@ public class ProductWriteService {
     }
 
     /**
-     * 分类归属校验：商家只能使用平台公共分类或自己的私有分类。
-     *
-     * @param ownerShopId 商家的 shopId；管理员传 null 表示不限制
+     * 分类校验：分类必须存在，且必须是二级分类——商品挂在一级频道上会让频道页取不到商品。
      */
-    private void validateCategory(Long categoryId, Long ownerShopId) {
+    private void validateCategory(Long categoryId) {
         if (categoryId == null) {
             return;
         }
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new BusinessException(400, "分类不存在"));
-        if (ownerShopId != null && category.getShopId() != null
-                && !ownerShopId.equals(category.getShopId())) {
-            throw new BusinessException(403, "不能使用其他店铺的私有分类");
+        if (category.getParentId() == null) {
+            throw new BusinessException(400, "商品只能挂在二级分类下");
         }
     }
 
