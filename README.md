@@ -3,7 +3,7 @@
 综合百货自营电商的一期实现：Spring Boot 3.5 + Vue 3。以 `nailong-mall` 为蓝本重做商品模型与买家端视觉。
 
 一期能跑通「浏览 → 筛选 → 选规格 → 加购 → 结算 → 支付(mock) → 售后」的完整链路，
-后端 65 个集成测试全绿，全部命令都在 Docker 内执行，宿主不装 Java / Node / MySQL / Redis。
+后端 71 个集成测试全绿，全部命令都在 Docker 内执行，宿主不装 Java / Node / MySQL / Redis。
 
 > 二期路线见 [docs/ROADMAP-v2.md](docs/ROADMAP-v2.md)，一期设计见 [docs/plans/2026-11-25-kr-mall-phase1.md](docs/plans/2026-11-25-kr-mall-phase1.md)。
 
@@ -155,9 +155,10 @@ PYTHONIOENCODING=utf-8 python backend/tools/e2e_smoke.py
 AuthFlowTest / CartFlowTest / OrderFlowTest / RefundFlowTest / CouponFlowTest / ReviewFlowTest
 NotificationFlowTest / AddressFlowTest / MerchantOnboardingTest / MerchantSecurityTest
 SkuProductCrudTest / SkuOrderFlowTest / ChannelFilterTest / CompareTest
+CatalogGuardTest / AnalyticsRevenueTest
 ```
 
-共 65 个用例。前端 Vitest 覆盖 `useSkuMatrix`（规格矩阵）与 `useFilterQuery`（URL ↔ 筛选对象），共 15 条；
+共 71 个用例。前端 Vitest 覆盖 `useSkuMatrix`（规格矩阵）与 `useFilterQuery`（URL ↔ 筛选对象），共 16 条；
 `pnpm lint` 用 ESLint 9 + eslint-plugin-vue，rule 以 warning 输出为主，不阻断构建。
 
 ## 文档
