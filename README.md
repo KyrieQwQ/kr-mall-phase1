@@ -43,13 +43,16 @@ cp .env.example .env          # 首次执行：把 JWT_SECRET 换成 openssl ran
 docker compose up -d --build
 ```
 
-| 服务 | 地址 |
+| 服务 | 宿主地址 |
 |---|---|
-| 前端（Vite HMR） | http://localhost:5173 |
-| 后端 API | http://localhost:8088 |
-| JDWP 远程调试 | localhost:5005 |
-| MySQL | 127.0.0.1:3306（root / root） |
-| Redis | 127.0.0.1:6379 |
+| 前端（Vite HMR） | http://localhost:25173 |
+| 后端 API | http://localhost:28088 |
+| JDWP 远程调试 | localhost:25005 |
+| MySQL | 127.0.0.1:23306（root / root） |
+| Redis | 127.0.0.1:26379 |
+
+> 宿主端口不是默认的 5173/8088/3306/6379：本机同时跑着另外两套商城开发栈，默认端口会被占用。容器内端口仍是标准的 5173 / 8088 / 3306 / 6379，容器之间用服务名互访，只有宿主映射改成了上表的值。
+
 
 表结构由 Hibernate 自动创建；开发栈通过 `dev` profile 加载 `data.sql` 演示数据（默认 profile 与生产均不加载）。
 
@@ -109,7 +112,7 @@ cd backend\mall
 
 > 不设置 profile 时应用仍能启动并自动建表，但**不会插入演示账号和商品**（默认 `sql.init.mode=never`）。
 
-服务监听 `http://localhost:8088`。
+服务监听 `http://localhost:28088`。
 
 > 验证密钥是否生效：启动日志无「JWT 密钥未配置/长度不足」即为通过；
 > 或调用 `POST /api/auth/login` 能拿到 token 且能访问 `/api/orders`。
@@ -122,7 +125,7 @@ npm install
 npm run dev
 ```
 
-访问 `http://localhost:5173`。开发期 `/api` 由 Vite 代理到 `localhost:8088`。
+访问 `http://localhost:25173`。开发期 `/api` 由 Vite 代理到 `localhost:28088`。
 
 ### 4. 运行测试
 
@@ -159,7 +162,7 @@ cd backend\mall
 |---|---|---|---|
 | `JWT_SECRET` | **是** | 无 | HS256 签名密钥，≥32 字节；缺失/过短启动失败 |
 | `JWT_EXPIRATION` | 否 | `7200000` | Token 有效期（毫秒，默认 2 小时） |
-| `CORS_ALLOWED_ORIGINS` | 建议 | `http://localhost:5173` | 允许的前端来源，逗号分隔，禁止 `*` |
+| `CORS_ALLOWED_ORIGINS` | 建议 | `http://localhost:25173` | 允许的前端来源，逗号分隔，禁止 `*` |
 | `REDIS_HOST` / `REDIS_PORT` | 建议 | `localhost` / `6379` | 幂等存储 |
 | `REDIS_PASSWORD` / `REDIS_DATABASE` | 否 | 空 / `0` | 幂等存储 |
 | `IDEMPOTENCY_STORE` | 否 | `memory`（开发） | `redis`（生产必须）/ `memory`（仅单机开发） |
@@ -313,7 +316,7 @@ java -jar target/mall-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 | `spring.jpa.show-sql` | `false`（排障时临时改 true） | `false` |
 | `spring.sql.init.mode` | `always`（加载演示数据） | `never`（禁止演示账号/商品） |
 | `jwt.secret` | 环境变量 | 环境变量（强随机，定期轮换） |
-| `app.cors.allowed-origins` | `localhost:5173` | 真实域名白名单 |
+| `app.cors.allowed-origins` | `localhost:25173` | 真实域名白名单 |
 | `app.idempotency.store` | `memory` 可接受 | 必须 `redis` |
 | 登录失败限流 | 进程内（单实例） | Redis 共享计数（多实例） |
 | 超时关单调度锁 | 可关闭（单机） | 保持开启（多实例只跑一个） |

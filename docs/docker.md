@@ -56,8 +56,8 @@ docker compose down              # 停止容器，保留数据
 
 | 服务 | 地址 |
 |---|---|
-| 前端（Vite HMR） | http://localhost:5173 |
-| 后端 API | http://localhost:8088 |
+| 前端（Vite HMR） | http://localhost:25173 |
+| 后端 API | http://localhost:28088 |
 | JDWP 调试端口 | localhost:5005 |
 | MySQL | 127.0.0.1:3306（root / root） |
 | Redis | 127.0.0.1:6379 |
