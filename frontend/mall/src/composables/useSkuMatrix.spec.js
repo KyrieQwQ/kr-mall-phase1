@@ -53,6 +53,21 @@ describe('useSkuMatrix', () => {
     expect(isValueSelectable(matrix, specs, { 11: 2 }, 12, 4)).toBe(false)
   })
 
+  it('整件商品缺货时允许选完规格看价格（ignoreStock）', () => {
+    const matrix = buildMatrix(specs, skus)
+    const allSoldOutSkus = skus.map((sku) => ({ ...sku, stock: 0 }))
+    const emptyMatrix = buildMatrix(specs, allSoldOutSkus)
+    // 默认口径下没有可点的值
+    expect(isValueSelectable(emptyMatrix, specs, {}, 11, 1)).toBe(false)
+    // 忽略库存后可以完整选完
+    expect(isValueSelectable(emptyMatrix, specs, {}, 11, 1, { ignoreStock: true })).toBe(true)
+    expect(
+      isValueSelectable(emptyMatrix, specs, { 11: 1 }, 12, 3, { ignoreStock: true })
+    ).toBe(true)
+    // 下架的组合即使忽略库存也不可选：白 + 256GB 对应的 SKU 已下架
+    expect(isValueSelectable(matrix, specs, { 11: 2 }, 12, 4, { ignoreStock: true })).toBe(false)
+  })
+
   it('默认选中第一个有货的组合', () => {
     const matrix = buildMatrix(specs, skus)
     expect(defaultSelection(matrix, specs)).toEqual({ 11: 1, 12: 3 })

@@ -16,4 +16,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
     /** 按订单 ID 批量查询明细，并按明细 ID 升序保持展示顺序 */
     List<OrderItem> findByOrderIdInOrderByIdAsc(Collection<Long> orderIds);
+
+    /** 该商品是否出现在任何订单里（商品删除保护用） */
+    boolean existsByProductId(Long productId);
 }

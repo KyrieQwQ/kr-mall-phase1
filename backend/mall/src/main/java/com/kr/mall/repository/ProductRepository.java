@@ -36,6 +36,11 @@ public interface ProductRepository extends JpaRepository<Product, Long>,
             + "where p.id = :productId")
     int increaseTotalStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 
+    /** 支付成功后累加销量，供「销量优先」排序使用 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Product p set p.sales = p.sales + :quantity where p.id = :productId")
+    int increaseSales(@Param("productId") Long productId, @Param("quantity") int quantity);
+
     /** 商家后台：本店商品分页 */
     Page<Product> findByShopId(Long shopId, Pageable pageable);
 

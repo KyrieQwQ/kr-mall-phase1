@@ -124,8 +124,15 @@ function openCreate() {
 }
 
 async function openEdit(row) {
-  editingId.value = row.id
-  editingProduct.value = await getProduct(row.id)
+  const id = row.id
+  editingId.value = id
+  editingProduct.value = null
+  const detail = await getProduct(id)
+  // 等待期间用户可能又点了另一个商品：晚到的响应不能覆盖当前编辑对象
+  if (editingId.value !== id) {
+    return
+  }
+  editingProduct.value = detail
   dialogVisible.value = true
 }
 

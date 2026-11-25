@@ -51,6 +51,10 @@ jwt:
   expiration: ${JWT_EXPIRATION:7200000}
 
 app:
+  # 首启管理员引导：两个变量都填时才生效，创建成功后应从部署配置里删除
+  bootstrap:
+    admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}   # 必须是真实域名，禁止 *
   idempotency:

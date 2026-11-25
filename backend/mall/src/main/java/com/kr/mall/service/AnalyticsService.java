@@ -39,7 +39,7 @@ public class AnalyticsService {
         LocalDateTime from = LocalDate.now().minusDays(span - 1L).atStartOfDay();
 
         AnalyticsView.Summary summary = jdbc.queryForObject(
-                "SELECT COUNT(*), COALESCE(SUM(total_amount - COALESCE(discount_amount, 0)), 0) " +
+                "SELECT COUNT(*), COALESCE(SUM(total_amount), 0) " +
                         "FROM orders WHERE shop_id = ? AND status IN " + REVENUE_IN + " AND created_at >= ?",
                 (rs, i) -> {
                     long count = rs.getLong(1);
@@ -58,7 +58,7 @@ public class AnalyticsService {
 
         List<AnalyticsView.TrendPoint> rawTrend = jdbc.query(
                 "SELECT CAST(created_at AS DATE) AS d, COUNT(*), " +
-                        "COALESCE(SUM(total_amount - COALESCE(discount_amount, 0)), 0) " +
+                        "COALESCE(SUM(total_amount), 0) " +
                         "FROM orders WHERE shop_id = ? AND status IN " + REVENUE_IN + " AND created_at >= ? " +
                         "GROUP BY CAST(created_at AS DATE) ORDER BY d",
                 (rs, i) -> new AnalyticsView.TrendPoint(

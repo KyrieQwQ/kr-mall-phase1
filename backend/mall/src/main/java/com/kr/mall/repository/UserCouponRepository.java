@@ -66,8 +66,10 @@ public interface UserCouponRepository extends JpaRepository<UserCoupon, Long> {
     @Query("update UserCoupon uc set uc.status = 'UNUSED' "
             + "where uc.id = :id and uc.status = 'USED' "
             + "and not exists (select o.id from Order o "
-            + "                where o.checkoutNo = :checkoutNo and o.status not in :terminalStatuses)")
+            + "                where o.checkoutNo = :checkoutNo and o.userId = :userId "
+            + "                and o.status not in :terminalStatuses)")
     int returnIfBatchTerminated(@Param("id") Long id,
+                                @Param("userId") Long userId,
                                 @Param("checkoutNo") String checkoutNo,
                                 @Param("terminalStatuses") Collection<OrderStatus> terminalStatuses);
 }

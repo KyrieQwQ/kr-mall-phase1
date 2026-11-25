@@ -67,6 +67,8 @@ public class ProductSku {
      * specKey 只用于唯一约束，不参与查询。
      */
     @ElementCollection(fetch = FetchType.LAZY)
+    // 详情页要一次取回整页 SKU 的规格值；没这个注解会退化成逐条查询（N+1）
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "product_sku_spec_value", joinColumns = @JoinColumn(name = "sku_id"))
     @Column(name = "spec_value_id", nullable = false)
     private Set<Long> specValueIds = new LinkedHashSet<>();

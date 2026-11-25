@@ -50,12 +50,16 @@ export function resolveSku(matrix, specs, selection) {
  *
  * 判断方式：固定其它组已选的值，看是否存在「包含该值、且可售有货」的组合。
  * 其它组还没选的，按全部组合算——这样用户第一眼看到的是「这组里哪些值至少有一个有货的组合」。
+ *
+ * ignoreStock：整件商品都没货时，仍允许用户把规格选完整去看价格（只是不能加购），
+ * 否则所有值都是灰的，用户连「这个组合多少钱」都查不到。
  */
-export function isValueSelectable(matrix, specs, selection, groupId, valueId) {
+export function isValueSelectable(matrix, specs, selection, groupId, valueId, options = {}) {
+  const ignoreStock = options.ignoreStock === true
   const others = (specs || []).filter((group) => group.id !== groupId)
   const want = { ...selection, [groupId]: valueId }
   return matrix.skus.some((sku) => {
-    if (!matrix.hasStock(sku)) {
+    if (ignoreStock ? sku.active === false : !matrix.hasStock(sku)) {
       return false
     }
     if (sku.valueByGroup[groupId] !== valueId) {

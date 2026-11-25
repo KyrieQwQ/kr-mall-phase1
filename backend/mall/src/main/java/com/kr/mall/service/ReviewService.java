@@ -4,18 +4,24 @@ import com.kr.mall.common.BusinessException;
 import com.kr.mall.common.PageResult;
 import com.kr.mall.common.Paging;
 import com.kr.mall.dto.ReviewRequest;
+import com.kr.mall.dto.ReviewView;
 import com.kr.mall.dto.ReviewableOrderView;
 import com.kr.mall.entity.Order;
 import com.kr.mall.entity.OrderStatus;
 import com.kr.mall.entity.Review;
+import com.kr.mall.entity.User;
 import com.kr.mall.repository.OrderRepository;
 import com.kr.mall.repository.ProductRepository;
 import com.kr.mall.repository.ReviewRepository;
+import com.kr.mall.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 商品评价服务。
@@ -33,19 +39,37 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
+    private final UserRepository userRepository;
 
     public ReviewService(ReviewRepository reviewRepository,
                          ProductRepository productRepository,
-                         OrderRepository orderRepository) {
+                         OrderRepository orderRepository,
+                         UserRepository userRepository) {
         this.reviewRepository = reviewRepository;
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
+        this.userRepository = userRepository;
     }
 
+    /**
+     * 公开评价列表：只返回展示需要的字段。
+     * <p>
+     * 昵称一次批量查回，不做逐条查询；账号已注销的评价回落为「已注销用户」。
+     */
     @Transactional(readOnly = true)
-    public PageResult<Review> list(Long productId, int page, int size) {
-        return PageResult.of(reviewRepository.findByProductId(productId,
-                Paging.of(page, size, Paging.ID_DESC)));
+    public PageResult<ReviewView> list(Long productId, int page, int size) {
+        var reviews = reviewRepository.findByProductId(productId, Paging.of(page, size, Paging.ID_DESC));
+        List<Long> userIds = reviews.getContent().stream()
+                .map(Review::getUserId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> nicknames = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId,
+                        user -> user.getNickname() == null ? "匿名用户" : user.getNickname(),
+                        (a, b) -> a));
+        Function<Review, ReviewView> mapper = review -> new ReviewView(review.getId(),
+                review.getUserId() == null ? "匿名用户"
+                        : nicknames.getOrDefault(review.getUserId(), "已注销用户"),
+                review.getRating(), review.getContent(), review.getCreatedAt());
+        return PageResult.of(reviews, mapper);
     }
 
     @Transactional

@@ -70,6 +70,9 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:?缺少 REDIS_PASSWORD}
       IDEMPOTENCY_STORE: redis
+      # 首次部署时给出下面两个变量即可创建管理员，创建完请删除
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     expose:
       - "8088"
     depends_on:

@@ -392,7 +392,7 @@ public class RefundService {
         if (userCouponId == null || checkoutNo == null) {
             return;
         }
-        userCouponRepository.returnIfBatchTerminated(userCouponId, checkoutNo, TERMINAL_STATUSES);
+        userCouponRepository.returnIfBatchTerminated(userCouponId, refundedOrder.getUserId(), checkoutNo, TERMINAL_STATUSES);
     }
 
     private PageResult<RefundView> pageOf(Page<Refund> page) {

@@ -37,7 +37,9 @@ import { buildMatrix, isValueSelectable } from '../composables/useSkuMatrix'
 const props = defineProps({
   specs: { type: Array, default: () => [] },
   skus: { type: Array, default: () => [] },
-  selection: { type: Object, default: () => ({}) }
+  selection: { type: Object, default: () => ({}) },
+  /** 整件商品都没货：允许把规格选完整看价格，只是不能加购 */
+  allSoldOut: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:selection'])
@@ -45,7 +47,9 @@ const emit = defineEmits(['update:selection'])
 const matrix = computed(() => buildMatrix(props.specs, props.skus))
 
 function selectable(groupId, valueId) {
-  return isValueSelectable(matrix.value, props.specs, props.selection, groupId, valueId)
+  return isValueSelectable(matrix.value, props.specs, props.selection, groupId, valueId, {
+    ignoreStock: props.allSoldOut
+  })
 }
 
 function chosenLabel(group) {

@@ -14,6 +14,7 @@ import com.kr.mall.entity.ProductSpecGroup;
 import com.kr.mall.entity.ProductSpecValue;
 import com.kr.mall.repository.BrandRepository;
 import com.kr.mall.repository.CategoryRepository;
+import com.kr.mall.repository.OrderItemRepository;
 import com.kr.mall.repository.ProductParamRepository;
 import com.kr.mall.repository.ProductRepository;
 import com.kr.mall.repository.ProductSkuRepository;
@@ -26,10 +27,12 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -54,6 +57,7 @@ public class ProductWriteService {
     private final ProductSpecValueRepository specValueRepository;
     private final ProductParamRepository paramRepository;
     private final BrandRepository brandRepository;
+    private final OrderItemRepository orderItemRepository;
     private final CategoryRepository categoryRepository;
 
     public ProductWriteService(ProductRepository productRepository,
@@ -62,6 +66,7 @@ public class ProductWriteService {
                                ProductSpecValueRepository specValueRepository,
                                ProductParamRepository paramRepository,
                                BrandRepository brandRepository,
+                               OrderItemRepository orderItemRepository,
                                CategoryRepository categoryRepository) {
         this.productRepository = productRepository;
         this.skuRepository = skuRepository;
@@ -69,6 +74,7 @@ public class ProductWriteService {
         this.specValueRepository = specValueRepository;
         this.paramRepository = paramRepository;
         this.brandRepository = brandRepository;
+        this.orderItemRepository = orderItemRepository;
         this.categoryRepository = categoryRepository;
     }
 
@@ -165,7 +171,10 @@ public class ProductWriteService {
         product.setDescription(request.description());
         product.setImageUrl(request.imageUrl());
         product.setCategoryId(request.categoryId());
-        product.setBrandId(resolveBrandId(request.brandId()));
+        // 品牌只在「新挂」时校验是否停用：品牌后来被停用，不应该让存量商品连改价格都保存不了
+        if (creating || !java.util.Objects.equals(request.brandId(), product.getBrandId())) {
+            product.setBrandId(resolveBrandId(request.brandId()));
+        }
         if (request.active() != null) {
             product.setActive(request.active());
         } else if (creating) {
@@ -260,73 +269,146 @@ public class ProductWriteService {
         refreshAggregates(product, activeSkus);
     }
 
-    /** 规格组按名称找或建，排序按请求里的顺序 */
+    /**
+     * 规格组同步：按名称找或建。
+     * <p>
+     * 名称对不上时，先尝试「按位置认领」一个本轮请求里消失的旧组并原地改名。
+     * 这样把「颜色」改成「配色」不会新建一行——组 ID 不变，它下面的规格值与 SKU 也就全部保留，
+     * 后台改名的商品不会丢价格与库存。
+     */
     private Map<String, ProductSpecGroup> syncSpecGroups(Long productId, List<SpecGroupInput> specs) {
-        Map<String, ProductSpecGroup> existingByName = specGroupRepository
-                .findByProductIdOrderBySortAscIdAsc(productId).stream()
+        List<ProductSpecGroup> existing =
+                specGroupRepository.findByProductIdOrderBySortAscIdAsc(productId);
+        Map<String, ProductSpecGroup> byName = existing.stream()
                 .collect(Collectors.toMap(ProductSpecGroup::getName, Function.identity(),
                         (a, b) -> a, LinkedHashMap::new));
+
+        Set<String> requested = specs.stream()
+                .map(spec -> spec.name().trim())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (requested.size() != specs.size()) {
+            throw new BusinessException(400, "规格名重复");
+        }
+        Set<Long> claimed = new HashSet<>();
+
         Map<String, ProductSpecGroup> resolved = new LinkedHashMap<>();
         for (int i = 0; i < specs.size(); i++) {
             String name = specs.get(i).name().trim();
-            if (resolved.containsKey(name)) {
-                throw new BusinessException(400, "规格名重复：" + name);
+            ProductSpecGroup group = byName.get(name);
+            if (group != null && claimed.contains(group.getId())) {
+                group = null;
             }
-            ProductSpecGroup group = existingByName.get(name);
             if (group == null) {
-                group = new ProductSpecGroup();
-                group.setProductId(productId);
-                group.setName(name);
-                group.setSort(i);
-                group = specGroupRepository.save(group);
+                ProductSpecGroup recycled = claimable(existing, claimed, requested, i);
+                if (recycled != null) {
+                    recycled.setName(name);
+                    recycled.setSort(i);
+                    group = specGroupRepository.save(recycled);
+                } else {
+                    group = new ProductSpecGroup();
+                    group.setProductId(productId);
+                    group.setName(name);
+                    group.setSort(i);
+                    group = specGroupRepository.save(group);
+                }
             } else if (!Integer.valueOf(i).equals(group.getSort())) {
                 group.setSort(i);
                 group = specGroupRepository.save(group);
             }
+            claimed.add(group.getId());
             resolved.put(name, group);
         }
         return resolved;
     }
 
-    /** 规格值按「组 + 值文本」找或建 */
+    /** 第 index 个位置上、本轮请求里没有、也还没被认领的旧组 */
+    private ProductSpecGroup claimable(List<ProductSpecGroup> existing, Set<Long> claimed,
+                                       Set<String> requested, int index) {
+        if (index >= existing.size()) {
+            return null;
+        }
+        ProductSpecGroup candidate = existing.get(index);
+        if (claimed.contains(candidate.getId()) || requested.contains(candidate.getName())) {
+            return null;
+        }
+        return candidate;
+    }
+
+    /**
+     * 规格值同步：按组内文本找或建，规则与规格组一致——对不上时按位置认领旧值并原地改名。
+     * <p>
+     * 值 ID 不变，SKU 的 spec_key 就不变，受影响的只是展示文本，价格与库存原地保留。
+     */
     private Map<String, ProductSpecValue> syncSpecValues(Long productId,
                                                          List<SpecGroupInput> specs,
                                                          Map<String, ProductSpecGroup> groups) {
-        Map<String, ProductSpecValue> existing = specValueRepository
+        Map<Long, List<ProductSpecValue>> existingByGroup = specValueRepository
                 .findByProductIdOrderByGroupIdAscSortAscIdAsc(productId).stream()
-                .collect(Collectors.toMap(v -> keyOf(v.getGroupId(), v.getValue()),
-                        Function.identity(), (a, b) -> a, LinkedHashMap::new));
+                .collect(Collectors.groupingBy(ProductSpecValue::getGroupId,
+                        LinkedHashMap::new, Collectors.toList()));
 
         Map<String, ProductSpecValue> resolved = new LinkedHashMap<>();
         for (SpecGroupInput spec : specs) {
             ProductSpecGroup group = groups.get(spec.name().trim());
+            List<ProductSpecValue> existing = existingByGroup.getOrDefault(group.getId(), List.of());
+            Map<String, ProductSpecValue> byText = existing.stream()
+                    .collect(Collectors.toMap(ProductSpecValue::getValue, Function.identity(),
+                            (a, b) -> a, LinkedHashMap::new));
+
             List<String> values = spec.values().stream().map(String::trim).toList();
+            Set<String> requested = new LinkedHashSet<>(values);
+            if (requested.size() != values.size()) {
+                throw new BusinessException(400, "规格值重复：" + spec.name().trim());
+            }
+            Set<Long> claimed = new HashSet<>();
+
             for (int i = 0; i < values.size(); i++) {
-                String key = keyOf(group.getId(), values.get(i));
-                if (resolved.containsKey(key)) {
-                    continue;
+                String text = values.get(i);
+                ProductSpecValue value = byText.get(text);
+                if (value != null && claimed.contains(value.getId())) {
+                    value = null;
                 }
-                ProductSpecValue value = existing.get(key);
                 if (value == null) {
-                    value = new ProductSpecValue();
-                    value.setGroupId(group.getId());
-                    value.setProductId(productId);
-                    value.setValue(values.get(i));
-                    value.setSort(i);
-                    value = specValueRepository.save(value);
+                    ProductSpecValue recycled = claimableValue(existing, claimed, requested, i);
+                    if (recycled != null) {
+                        recycled.setValue(text);
+                        recycled.setSort(i);
+                        value = specValueRepository.save(recycled);
+                    } else {
+                        value = new ProductSpecValue();
+                        value.setGroupId(group.getId());
+                        value.setProductId(productId);
+                        value.setValue(text);
+                        value.setSort(i);
+                        value = specValueRepository.save(value);
+                    }
                 } else if (!Integer.valueOf(i).equals(value.getSort())) {
                     value.setSort(i);
                     value = specValueRepository.save(value);
                 }
-                resolved.put(key, value);
+                claimed.add(value.getId());
+                resolved.put(keyOf(group.getId(), text), value);
             }
         }
         return resolved;
     }
 
+    /** 第 index 个位置上、本轮请求里没有、也还没被认领的旧值 */
+    private ProductSpecValue claimableValue(List<ProductSpecValue> existing, Set<Long> claimed,
+                                            Set<String> requested, int index) {
+        if (index >= existing.size()) {
+            return null;
+        }
+        ProductSpecValue candidate = existing.get(index);
+        if (claimed.contains(candidate.getId()) || requested.contains(candidate.getValue())) {
+            return null;
+        }
+        return candidate;
+    }
+
     /** 参数整体替换：参数是纯展示数据，没有历史引用需要保留 */
     private void syncParams(Long productId, List<ParamInput> params) {
-        paramRepository.deleteByProductId(productId);
+        paramRepository.deleteByProductIdNow(productId);
         if (params == null || params.isEmpty()) {
             return;
         }
@@ -366,13 +448,21 @@ public class ProductWriteService {
         productRepository.save(product);
     }
 
-    /** 删除商品连同它的规格、SKU 与参数 */
+    /**
+     * 删除商品连同它的规格、SKU 与参数。
+     * <p>
+     * 有历史订单的商品不允许删除：订单明细记着 sku_id，删掉 SKU 之后取消与退款的库存回补
+     * 会静默失败，库存就永久丢了。这类商品应该下架而不是删除。
+     */
     private void deleteProduct(Product product) {
         Long productId = product.getId();
+        if (orderItemRepository.existsByProductId(productId)) {
+            throw new BusinessException(409, "该商品有历史订单，不能删除，请改为下架");
+        }
         skuRepository.deleteAll(skuRepository.findByProductIdOrderByIdAsc(productId));
         specValueRepository.deleteByProductId(productId);
         specGroupRepository.deleteByProductId(productId);
-        paramRepository.deleteByProductId(productId);
+        paramRepository.deleteByProductIdNow(productId);
         productRepository.delete(product);
     }
 

@@ -146,7 +146,7 @@ public class OrderCancellationService {
         // 把「是否整批取消」的判断和「改回 UNUSED」合并成一条条件 UPDATE：
         // 并发取消同一批次时由数据库行锁串行化，避免两个事务都看不到对方的提交。
         int returned = userCouponRepository.returnIfBatchTerminated(
-                userCouponId, checkoutNo, TERMINAL_STATUSES);
+                userCouponId, cancelled.getUserId(), checkoutNo, TERMINAL_STATUSES);
         if (returned == 0) {
             log.debug("优惠券未退回（批次仍有未取消订单或券状态不是 USED）：orderId={}, checkoutNo={}",
                     cancelled.getId(), checkoutNo);

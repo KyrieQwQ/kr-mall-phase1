@@ -131,7 +131,8 @@ public class OrderCheckoutService {
         Address address = addressRepository.findByIdAndUserId(request.addressId(), userId)
                 .orElseThrow(() -> new BusinessException(403, "收货地址不存在或无权访问"));
 
-        List<CartItem> cartItems = cartItemRepository.findByUserIdOrderByIdAsc(userId);
+        // 加排他锁：同一购物车不能被两笔并发结算各下一单
+        List<CartItem> cartItems = cartItemRepository.findByUserIdForUpdate(userId);
         if (cartItems.isEmpty()) {
             throw new BusinessException(400, "购物车为空");
         }
@@ -262,7 +263,8 @@ public class OrderCheckoutService {
             createdOrders.add(orderRepository.save(order));
         }
 
-        cartItemRepository.deleteAllByUserId(userId);
+        // 只删本次读到的条目：期间新加购的商品要留在购物车里
+        cartItemRepository.deleteByIds(cartItems.stream().map(CartItem::getId).toList());
 
         // 事务提交后再落幂等结果，避免「标记成功但事务回滚」
         if (!createdOrders.isEmpty()) {

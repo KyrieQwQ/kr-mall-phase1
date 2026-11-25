@@ -158,7 +158,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PriceTag from '../components/PriceTag.vue'
@@ -185,7 +185,7 @@ const subtotal = computed(() =>
 )
 
 const selectedCoupon = computed(() =>
-  coupons.value.find((coupon) => coupon.id === couponId.value)
+  usableCoupons.value.find((coupon) => coupon.id === couponId.value)
 )
 
 const usableCoupons = computed(() =>
@@ -205,6 +205,13 @@ const discount = computed(() => {
 })
 
 const payable = computed(() => Math.max(subtotal.value - discount.value, 0))
+
+// 金额变化后券可能不再满足门槛：直接清掉，别让页面显示一个提交时才报错的折扣
+watch(usableCoupons, (list) => {
+  if (couponId.value && !list.some((coupon) => coupon.id === couponId.value)) {
+    couponId.value = null
+  }
+})
 
 function formatMoney(value) {
   return Number(value || 0).toFixed(2)

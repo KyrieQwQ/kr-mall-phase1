@@ -26,6 +26,20 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 生产不加载 `data.sql`，演示账号与演示商品不会出现在生产库。
 
+## 首次部署：创建管理员
+
+生产库不加载演示数据，因此没有可用于登录后台的账号。在 `.env.prod` 里给出：
+
+```
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=<8 位以上强口令>
+```
+
+后端启动时会检查：账号不存在则创建 ADMIN，已存在则跳过（可安全重复启动）。
+日志里会打印 `已创建初始管理员 ...`。
+
+**创建成功后请立刻从部署配置中删除这两个变量并重启**，然后登录后台改掉口令，或直接改库。
+
 ## 必须配置的环境变量
 
 | 变量 | 说明 |

@@ -42,6 +42,7 @@
           :specs="product.specs"
           :skus="product.skus"
           :selection="selection"
+          :all-sold-out="allSoldOut"
           @update:selection="onSelect"
         />
 
@@ -243,6 +244,11 @@ const showFrom = computed(() => !currentSku.value && !priceInfo.value.single)
 
 const stock = computed(() => (currentSku.value ? stockOf(currentSku.value) : 0))
 
+/** 整件商品一件都没有：此时仍允许选规格看价格，但按钮显示缺货而不是「请选择」 */
+const allSoldOut = computed(
+  () => Boolean(product.value?.skus?.length) && (product.value?.totalStock || 0) <= 0
+)
+
 const maxQuantity = computed(() => Math.max(1, Math.min(stock.value || 1, 99)))
 
 const canBuy = computed(() => Boolean(currentSku.value) && stock.value > 0)
@@ -250,6 +256,7 @@ const canBuy = computed(() => Boolean(currentSku.value) && stock.value > 0)
 const actionLabel = computed(() => {
   if (adding.value) return '加入中…'
   if (added.value) return '已加入购物车'
+  if (allSoldOut.value) return '暂时缺货'
   if (!product.value?.specs?.length) return '加入购物车'
   if (!currentSku.value) {
     const missing = product.value.specs

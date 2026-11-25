@@ -7,10 +7,10 @@ import com.kr.mall.dto.AddressRequest;
 import com.kr.mall.dto.CouponCenterView;
 import com.kr.mall.dto.NotificationView;
 import com.kr.mall.dto.ReviewRequest;
+import com.kr.mall.dto.ReviewView;
 import com.kr.mall.dto.ReviewableOrderView;
 import com.kr.mall.dto.UserCouponView;
 import com.kr.mall.entity.Address;
-import com.kr.mall.entity.Review;
 import com.kr.mall.service.AddressService;
 import com.kr.mall.service.CouponService;
 import com.kr.mall.service.NotificationService;
@@ -101,7 +101,7 @@ public class UserActionController {
 
     /** 公开接口：未登录也可读 */
     @GetMapping("/reviews/{productId}")
-    public Result<PageResult<Review>> reviews(@PathVariable Long productId,
+    public Result<PageResult<ReviewView>> reviews(@PathVariable Long productId,
                                               @RequestParam(defaultValue = "0") int page,
                                               @RequestParam(defaultValue = "20") int size) {
         return Result.success(reviewService.list(productId, page, size));

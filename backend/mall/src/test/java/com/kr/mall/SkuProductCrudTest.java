@@ -160,4 +160,61 @@ class SkuProductCrudTest extends ApiTestBase {
         assertThat(after).hasSize(4);
         assertThat(after.stream().filter(s -> Boolean.TRUE.equals(s.getActive()))).hasSize(2);
     }
+
+    @Test
+    @DisplayName("更新时保留同名参数不会撞唯一键（回归：先删后插的顺序问题）")
+    void updateWithSameParamsSucceeds() {
+        String token = adminToken();
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", "带参数商品");
+        body.put("specs", List.of(Map.of("name", "颜色", "values", List.of("黑"))));
+        body.put("skus", List.of(Map.of("specValues", List.of("黑"), "price", "88.00", "stock", 5)));
+        body.put("params", List.of(
+                Map.of("name", "材质", "value", "铝"),
+                Map.of("name", "重量", "value", "120g")));
+
+        long productId = id(data(post("/api/admin/products", body, token)));
+
+        body.put("name", "带参数商品（改名）");
+        assertThat(code(call(HttpMethod.PUT, "/api/admin/products/" + productId, body, token, null)))
+                .isEqualTo(200);
+
+        Map<String, Object> detail = data(get("/api/products/" + productId, null));
+        assertThat((List<?>) detail.get("params")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("规格值改名只改展示文本，SKU 的价格与库存原地保留")
+    void renameSpecValueKeepsSku() {
+        String token = adminToken();
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", "改名商品");
+        body.put("specs", List.of(Map.of("name", "颜色", "values", List.of("黑", "白"))));
+        body.put("skus", List.of(
+                Map.of("specValues", List.of("黑"), "price", "100.00", "stock", 7),
+                Map.of("specValues", List.of("白"), "price", "120.00", "stock", 3)));
+
+        long productId = id(data(post("/api/admin/products", body, token)));
+
+        // 把「黑」改成「曜石黑」，规格数量不变
+        body.put("specs", List.of(Map.of("name", "颜色", "values", List.of("曜石黑", "白"))));
+        body.put("skus", List.of(
+                Map.of("specValues", List.of("曜石黑"), "price", "100.00", "stock", 7),
+                Map.of("specValues", List.of("白"), "price", "120.00", "stock", 3)));
+        assertThat(code(call(HttpMethod.PUT, "/api/admin/products/" + productId, body, token, null)))
+                .isEqualTo(200);
+
+        Map<String, Object> detail = data(get("/api/products/" + productId, null));
+        List<?> skus = (List<?>) detail.get("skus");
+        assertThat(skus).hasSize(2);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> renamed = (Map<String, Object>) skus.stream()
+                .filter(sku -> "曜石黑".equals(((Map<String, Object>) sku).get("specText")))
+                .findFirst().orElseThrow();
+        assertThat(money(renamed.get("price"))).isEqualByComparingTo(new BigDecimal("100.00"));
+        assertThat(((Number) renamed.get("stock")).intValue()).isEqualTo(7);
+
+        // 旧规格值不应再出现在买家端
+        assertThat(detail.get("specs").toString()).doesNotContain("\"value\":\"黑\"");
+    }
 }

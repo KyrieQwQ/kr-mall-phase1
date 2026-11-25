@@ -105,6 +105,10 @@ public class CategoryService {
         if (request.parentId() != null && productRepository.countByCategoryId(categoryId) > 0) {
             throw new BusinessException(409, "该分类下已有商品，不能改为二级分类");
         }
+        // 有子分类的一级分类也不能被挂到别处：树只渲染两层，它的子分类会从导航里消失
+        if (request.parentId() != null && categoryRepository.countByParentId(categoryId) > 0) {
+            throw new BusinessException(409, "该分类下还有子分类，不能挂到其他分类下");
+        }
         apply(category, request);
         return category;
     }
