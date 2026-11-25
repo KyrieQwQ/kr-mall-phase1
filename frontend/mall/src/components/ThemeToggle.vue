@@ -7,68 +7,55 @@
       class="theme-btn"
       :class="{ active: mode === option.value }"
       :aria-pressed="mode === option.value"
-      :title="option.label"
       @click="setMode(option.value)"
     >
-      <el-icon
-        :key="`${option.value}-${mode}`"
-        :size="16"
-        :class="{ 'icon-pop': mode === option.value }"
-        aria-hidden="true"
-      >
-        <component :is="option.icon" />
-      </el-icon>
-      <span class="sr-only">{{ option.label }}</span>
+      {{ option.label }}
     </button>
   </div>
 </template>
 
 <script setup>
-import { Monitor, Moon, Sunny } from '@element-plus/icons-vue'
 import { useTheme } from '../composables/useTheme'
 
 const { mode, setMode } = useTheme()
 
 const options = [
-  { value: 'system', label: '跟随系统', icon: Monitor },
-  { value: 'light', label: '浅色', icon: Sunny },
-  { value: 'dark', label: '深色', icon: Moon }
+  { value: 'system', label: '自动' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' }
 ]
 </script>
 
 <style scoped>
 .theme-toggle {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
+  border: var(--rule);
 }
 
 .theme-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 50%;
+  border-left: var(--rule);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-ink-60);
+  font-size: var(--text-xs);
   cursor: pointer;
-  transition: background-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard);
+  transition: background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.theme-btn:first-child {
+  border-left: 0;
 }
 
 .theme-btn:hover {
-  color: var(--color-text);
+  color: var(--color-ink);
+  background: var(--color-bone);
 }
 
 .theme-btn.active {
-  background: var(--color-surface);
-  color: var(--color-primary-ink);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-weight: var(--weight-medium);
 }
 </style>

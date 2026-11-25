@@ -1,741 +1,576 @@
 <template>
-  <div class="cart-page container">
-    <header class="page-head">
-      <div>
-        <h1>购物车</h1>
-        <p class="page-sub">{{ cartList.length }} 种商品，共 {{ cartStore.count }} 件</p>
-      </div>
+  <div class="cart container">
+    <header class="cart-head">
+      <h1 class="cart-title">购物车</h1>
+      <p class="faint">
+        {{ cartStore.items.length ? `共 ${cartStore.count} 件` : '还没有加入商品' }}
+      </p>
     </header>
 
-    <el-alert v-if="loadError" type="error" :closable="false" class="load-error">
-      <template #title>购物车加载失败：{{ loadError }}</template>
-      <el-button size="small" type="primary" plain @click="loadCart">重新加载</el-button>
-    </el-alert>
-
-    <el-alert v-if="hasUnavailable" type="warning" :closable="false" class="load-error">
-      <template #title>有商品已下架或库存不足，请调整数量或删除后再提交订单</template>
-    </el-alert>
-
-    <div v-if="!loading && !loadError && cartList.length === 0" class="empty">
-      <p class="empty-title">购物车还是空的</p>
-      <p class="empty-hint">挑几件喜欢的商品，结算时会自动按店铺拆单。</p>
-      <el-button type="primary" @click="$router.push('/')">去逛逛</el-button>
+    <div v-if="!cartStore.items.length" class="empty">
+      <p class="empty-title">购物车是空的</p>
+      <p>先去逛逛，选好规格再放进来。</p>
+      <RouterLink to="/" class="btn">去挑商品</RouterLink>
     </div>
 
-    <div v-else-if="cartList.length > 0" class="cart-layout">
-      <div class="cart-main">
-        <section class="panel">
-          <h2 class="panel-title">商品</h2>
-          <ul class="cart-list">
-            <li
-              v-for="item in cartList"
-              :key="item.id"
-              class="cart-row"
-              :class="{ 'is-invalid': isInvalid(item) }"
-            >
-              <img
-                :src="item.product.imageUrl"
-                :alt="item.product.name"
-                class="item-img"
-                @error="onImgError"
-              />
-              <div class="item-main">
-                <RouterLink :to="`/product/${item.productId}`" class="item-name">
-                  {{ item.product.name }}
-                </RouterLink>
-                <p class="item-shop">{{ item.product.shopName || '平台自营' }}</p>
-                <p class="item-unit tabular">¥{{ money(item.product.price) }} / 件</p>
-                <p v-if="isInvalid(item)" class="item-invalid">已失效或库存不足，无法结算</p>
-              </div>
-              <div class="item-qty">
-                <el-input-number
-                  v-model="item.quantity"
-                  :min="1"
-                  :max="Math.max(1, Number(item.product.stock || 1))"
-                  size="small"
-                  :aria-label="`${item.product.name} 数量`"
-                  @change="(value) => handleQuantityChange(item, value)"
-                />
-              </div>
-              <div class="item-subtotal tabular">
-                ¥{{ money(Number(item.product.price) * Number(item.quantity)) }}
-              </div>
+    <div v-else class="cart-body">
+      <div class="cart-list">
+        <div class="list-head">
+          <span>商品</span>
+          <span class="col-price">单价</span>
+          <span class="col-qty">数量</span>
+          <span class="col-sub">小计</span>
+          <span class="col-op"></span>
+        </div>
+
+        <article
+          v-for="item in cartStore.items"
+          :key="item.id"
+          class="row"
+          :class="{ 'row-bad': !item.available }"
+        >
+          <div class="row-main">
+            <RouterLink :to="`/product/${item.productId}`" class="row-media">
+              <img :src="item.imageUrl || FALLBACK" :alt="item.name" />
+            </RouterLink>
+            <div class="row-info">
+              <RouterLink :to="`/product/${item.productId}`" class="row-name">
+                {{ item.name }}
+              </RouterLink>
+              <p class="row-spec faint">
+                {{ item.specText || '默认规格' }}
+                <span v-if="!item.available" class="row-warn">该规格已下架或售罄</span>
+              </p>
+              <p class="row-shop faint">{{ item.shopName }}</p>
+            </div>
+          </div>
+
+          <div class="col-price">
+            <PriceTag :value="item.price" size="sm" />
+          </div>
+
+          <div class="col-qty">
+            <div class="qty-stepper">
               <button
                 type="button"
-                class="item-remove"
-                :aria-label="`删除 ${item.product.name}`"
-                @click="handleRemove(item.id)"
-              >删除</button>
+                class="qty-btn"
+                :disabled="item.quantity <= 1"
+                @click="changeQuantity(item, item.quantity - 1)"
+              >−</button>
+              <input
+                class="qty-input num"
+                type="number"
+                min="1"
+                :value="item.quantity"
+                :aria-label="`${item.name} 数量`"
+                @change="onQuantityInput(item, $event)"
+              />
+              <button
+                type="button"
+                class="qty-btn"
+                :disabled="item.quantity >= 99"
+                @click="changeQuantity(item, item.quantity + 1)"
+              >+</button>
+            </div>
+          </div>
+
+          <div class="col-sub">
+            <PriceTag :value="Number(item.price) * Number(item.quantity)" size="sm" />
+          </div>
+
+          <div class="col-op">
+            <button type="button" class="btn-link" @click="removeItem(item)">删除</button>
+          </div>
+        </article>
+      </div>
+
+      <aside class="summary">
+        <section class="summary-block">
+          <h2 class="summary-title">收货地址</h2>
+          <div v-if="!addresses.length" class="summary-empty">
+            <p class="faint">还没有收货地址</p>
+            <RouterLink to="/profile?tab=address" class="btn btn-sm">去添加</RouterLink>
+          </div>
+          <ul v-else class="address-list">
+            <li v-for="address in addresses" :key="address.id">
+              <button
+                type="button"
+                class="address"
+                :class="{ selected: addressId === address.id }"
+                :aria-pressed="addressId === address.id"
+                @click="addressId = address.id"
+              >
+                <span class="address-line">
+                  <strong>{{ address.receiver }}</strong>
+                  <span class="faint">{{ address.phone }}</span>
+                </span>
+                <span class="address-detail faint">{{ address.detail }}</span>
+              </button>
             </li>
           </ul>
         </section>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2 class="panel-title">收货地址</h2>
-            <el-button text type="primary" @click="$router.push('/profile')">新增地址</el-button>
-          </div>
-
-          <p v-if="addresses.length === 0" class="panel-hint">
-            还没有收货地址，先去个人中心添加一个。
+        <section class="summary-block">
+          <h2 class="summary-title">优惠券</h2>
+          <select v-model="couponId" class="input">
+            <option :value="null">不使用优惠券</option>
+            <option v-for="coupon in usableCoupons" :key="coupon.id" :value="coupon.id">
+              {{ coupon.name }}（满 {{ coupon.minAmount }} 减 {{ coupon.discountAmount }}）
+            </option>
+          </select>
+          <p v-if="!usableCoupons.length" class="faint summary-hint">
+            当前没有可用券，可到个人中心领券。
           </p>
-          <div v-else class="address-list" role="radiogroup" aria-label="选择收货地址">
-            <label
-              v-for="address in addresses"
-              :key="address.id"
-              class="address-option"
-              :class="{ 'is-selected': selectedAddressId === address.id }"
-            >
-              <input
-                v-model="selectedAddressId"
-                type="radio"
-                name="cart-address"
-                :value="address.id"
-                class="address-radio"
-              />
-              <span class="address-body">
-                <span class="address-line">
-                  <strong>{{ address.receiver }}</strong>
-                  <span class="address-phone tabular">{{ maskPhone(address.phone) }}</span>
-                  <span v-if="address.isDefault" class="badge">默认</span>
-                </span>
-                <span class="address-detail">{{ address.detail }}</span>
-              </span>
-            </label>
-          </div>
         </section>
 
-        <section class="panel">
-          <h2 class="panel-title">优惠券</h2>
-          <el-select
-            v-model="selectedCouponId"
-            class="coupon-select"
-            placeholder="不使用优惠券"
-            clearable
-            aria-label="选择优惠券"
+        <section class="summary-block summary-total">
+          <dl class="totals">
+            <div class="total-row">
+              <dt>商品合计</dt>
+              <dd class="num">¥{{ formatMoney(subtotal) }}</dd>
+            </div>
+            <div class="total-row">
+              <dt>优惠</dt>
+              <dd class="num discount">−¥{{ formatMoney(discount) }}</dd>
+            </div>
+            <div class="total-row total-final">
+              <dt>应付</dt>
+              <dd><PriceTag :value="payable" size="md" /></dd>
+            </div>
+          </dl>
+
+          <button
+            type="button"
+            class="btn btn-primary btn-block"
+            :disabled="submitting || !addressId || cartStore.hasUnavailable"
+            @click="submit"
           >
-            <el-option
-              v-for="coupon in myCoupons"
-              :key="coupon.id"
-              :value="coupon.id"
-              :disabled="Number(totalPrice) < Number(coupon.minAmount)"
-              :label="couponLabel(coupon)"
-            />
-          </el-select>
-          <p v-if="myCoupons.length === 0" class="panel-hint">
-            暂无可用优惠券，
-            <RouterLink to="/profile?tab=coupon" class="inline-link">去领券中心看看</RouterLink>
+            {{ submitting ? '提交中…' : '提交订单' }}
+          </button>
+          <p v-if="cartStore.hasUnavailable" class="summary-hint warn">
+            有不可售的商品，请先删除或调整数量。
           </p>
-          <p v-else-if="currentCoupon && discountAmount <= 0" class="panel-hint">
-            当前金额还未达到门槛，暂不能使用这张券。
-          </p>
+          <p v-else-if="!addressId" class="summary-hint">请选择收货地址。</p>
         </section>
-      </div>
-
-      <aside class="summary" aria-label="结算摘要">
-        <h2 class="summary-title">结算</h2>
-        <div class="summary-details">
-          <div class="sum-row">
-            <span>商品总价</span>
-            <span class="tabular">¥{{ totalPrice }}</span>
-          </div>
-          <div v-if="discountAmount > 0" class="sum-row is-discount">
-            <span>优惠</span>
-            <span class="tabular">- ¥{{ discountAmount.toFixed(2) }}</span>
-          </div>
-          <div class="sum-total">
-            <span>应付</span>
-            <strong class="tabular"><span class="currency">¥</span>{{ finalPrice }}</strong>
-          </div>
-        </div>
-        <el-button
-          type="primary"
-          size="large"
-          class="checkout-btn"
-          :loading="checkingOut"
-          :disabled="hasUnavailable || !selectedAddressId"
-          @click="handleCheckout"
-        >提交订单</el-button>
-        <p class="summary-hint">提交后按店铺拆单，库存立即预占。</p>
       </aside>
     </div>
   </div>
 </template>
 
 <script setup>
-/**
- * 购物车页（收银台布局）。
- * 商品行展示店铺名，左侧明细与地址/优惠券，右侧固定结算摘要；
- * 业务逻辑与结算接口保持不变，金额以服务端重算为准。
- */
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import PriceTag from '../components/PriceTag.vue'
+import { listAddresses, myCoupons } from '../api/user'
+import { checkout } from '../api/order'
 import { useCartStore } from '../stores/cart'
-import * as orderApi from '../api/order'
-import * as userApi from '../api/user'
-import { money, onImageError } from '../utils/format'
 
 const router = useRouter()
 const cartStore = useCartStore()
 
-const cartList = computed(() => cartStore.items)
-const loading = computed(() => cartStore.loading)
-const hasUnavailable = computed(() => cartStore.hasUnavailable)
-
-const checkingOut = ref(false)
-const loadError = ref('')
+const FALLBACK = '/images/product-placeholder.svg'
 
 const addresses = ref([])
-const myCoupons = ref([])
-const selectedAddressId = ref(null)
-const selectedCouponId = ref(null)
+const coupons = ref([])
+const addressId = ref(null)
+const couponId = ref(null)
+const submitting = ref(false)
 
-const onImgError = onImageError
-
-const loadCart = async () => {
-  loadError.value = ''
-  try {
-    await cartStore.load(true)
-  } catch (e) {
-    loadError.value = e?.message || '网络异常'
-  }
-}
-
-const loadCheckoutOptions = async () => {
-  try {
-    const [loadedAddresses, loadedCoupons] = await Promise.all([
-      userApi.listAddresses(),
-      userApi.myCoupons()
-    ])
-    addresses.value = loadedAddresses || []
-    myCoupons.value = loadedCoupons || []
-    if (addresses.value.length > 0 && !selectedAddressId.value) {
-      selectedAddressId.value = addresses.value[0].id
-    }
-  } catch (e) {
-    /* 拦截器已提示 */
-  }
-}
-
-onMounted(() => Promise.all([loadCart(), loadCheckoutOptions()]))
-
-const totalPrice = computed(() => cartStore.totalPrice.toFixed(2))
-
-const currentCoupon = computed(() => {
-  if (!selectedCouponId.value) return null
-  return myCoupons.value.find((coupon) => coupon.id === selectedCouponId.value)
-})
-
-const discountAmount = computed(() => {
-  if (!currentCoupon.value) return 0
-  const total = Number(totalPrice.value)
-  if (total >= Number(currentCoupon.value.minAmount || 0)) {
-    return Number(currentCoupon.value.discountAmount || 0)
-  }
-  return 0
-})
-
-const finalPrice = computed(() =>
-  Math.max(0, Number(totalPrice.value) - discountAmount.value).toFixed(2)
+const subtotal = computed(() =>
+  cartStore.items.reduce(
+    (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
+    0
+  )
 )
 
-const isInvalid = (item) =>
-  !item.product?.available || Number(item.quantity) > Number(item.product?.stock || 0)
+const selectedCoupon = computed(() =>
+  coupons.value.find((coupon) => coupon.id === couponId.value)
+)
 
-const maskPhone = (phone) => {
-  const text = String(phone || '')
-  return /^1\d{10}$/.test(text) ? text.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : text
-}
+const usableCoupons = computed(() =>
+  coupons.value.filter(
+    (coupon) =>
+      coupon.status === 'UNUSED' &&
+      subtotal.value >= Number(coupon.minAmount || 0) &&
+      (!coupon.expireTime || new Date(coupon.expireTime) > new Date())
+  )
+)
 
-const couponLabel = (coupon) => {
-  const threshold = Number(coupon.minAmount || 0).toFixed(0)
-  const discount = Number(coupon.discountAmount || 0).toFixed(0)
-  const name = coupon.couponName || '优惠券'
-  return `满 ${threshold} 减 ${discount} · ${name}`
-}
-
-const handleRemove = async (id) => {
-  try {
-    await cartStore.remove(id)
-    ElMessage.success('已删除')
-  } catch (e) {
-    /* 拦截器已提示 */
+const discount = computed(() => {
+  if (!selectedCoupon.value) {
+    return 0
   }
+  return Math.min(Number(selectedCoupon.value.discountAmount || 0), subtotal.value)
+})
+
+const payable = computed(() => Math.max(subtotal.value - discount.value, 0))
+
+function formatMoney(value) {
+  return Number(value || 0).toFixed(2)
 }
 
-const handleQuantityChange = async (item, value) => {
-  const quantity = Number(value)
-  if (!Number.isInteger(quantity) || quantity < 1) return
-  try {
-    await cartStore.updateQuantity(item.id, quantity)
-  } catch (e) {
-    await loadCart()
-  }
+async function loadMeta() {
+  const [addressList, couponList] = await Promise.all([
+    listAddresses().catch(() => []),
+    myCoupons().catch(() => [])
+  ])
+  addresses.value = addressList || []
+  coupons.value = couponList || []
+  const preferred = addresses.value.find((address) => address.isDefault) || addresses.value[0]
+  addressId.value = preferred?.id ?? null
 }
 
-const handleCheckout = async () => {
-  if (!selectedAddressId.value) {
-    ElMessage.warning('请先选择收货地址')
+async function changeQuantity(item, quantity) {
+  const next = Math.min(Math.max(Number(quantity) || 1, 1), 99)
+  if (next === item.quantity) {
     return
   }
-  if (hasUnavailable.value) {
-    ElMessage.warning('请先处理失效商品')
-    return
-  }
-  checkingOut.value = true
   try {
-    const result = await orderApi.checkout({
-      addressId: selectedAddressId.value,
-      userCouponId: selectedCouponId.value
+    await cartStore.updateQuantity(item.id, next)
+  } catch (e) {
+    // store 已回滚数量，这里只提示
+    ElMessage.error('数量修改失败')
+  }
+}
+
+function onQuantityInput(item, event) {
+  changeQuantity(item, event.target.value)
+  event.target.value = item.quantity
+}
+
+async function removeItem(item) {
+  try {
+    await ElMessageBox.confirm(`从购物车删除「${item.name}」？`, '删除商品', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消'
     })
-    const orderCount = result?.orders?.length || 1
-    ElMessage.success(`下单成功，共生成 ${orderCount} 笔订单，请在订单页完成支付`)
+  } catch (e) {
+    return
+  }
+  await cartStore.remove(item.id)
+}
+
+async function submit() {
+  if (!addressId.value || submitting.value) {
+    return
+  }
+  submitting.value = true
+  try {
+    await checkout({
+      addressId: addressId.value,
+      userCouponId: couponId.value || null
+    })
     cartStore.clearLocal()
+    ElMessage.success('订单已提交，请尽快完成支付')
     router.push('/orders')
   } catch (e) {
-    /* 拦截器已提示 */
+    // 错误提示由请求层统一弹出；这里保持页面状态，用户可以重试
   } finally {
-    checkingOut.value = false
+    submitting.value = false
   }
 }
+
+onMounted(() => {
+  cartStore.load(true)
+  loadMeta()
+})
 </script>
 
 <style scoped>
-.cart-page {
-  padding: var(--space-10) 0 var(--space-16);
+.cart {
+  padding-top: var(--space-10);
 }
 
-.page-head {
+.cart-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
 }
 
-.page-head h1 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
-  font-weight: 750;
-  letter-spacing: -0.01em;
+.cart-title {
+  font-size: var(--text-display);
+  letter-spacing: -0.03em;
 }
 
-.page-sub {
-  margin-top: var(--space-1);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.load-error {
-  margin-bottom: var(--space-5);
-}
-
-.cart-layout {
+.cart-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--space-6);
-  align-items: start;
+  gap: var(--space-8);
+  padding-top: var(--space-6);
 }
 
-.cart-main {
+.list-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 130px 110px 60px;
+  gap: var(--space-3);
+  padding: 0 0 var(--space-2);
+  border-bottom: var(--rule);
+  font-size: var(--text-xs);
+  color: var(--color-ink-30);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 130px 110px 60px;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4) 0;
+  border-bottom: var(--rule);
+}
+
+.row-main {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   min-width: 0;
 }
 
-.panel {
-  padding: var(--space-5) var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+.row-media {
+  width: 88px;
+  height: 66px;
+  flex: 0 0 auto;
+  background: var(--color-bone);
 }
 
-.panel-head {
+.row-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.row-info {
+  min-width: 0;
+}
+
+.row-name {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-name:hover {
+  color: var(--color-alert);
+}
+
+.row-spec,
+.row-shop {
+  font-size: var(--text-xs);
+  margin-top: 2px;
+}
+
+.row-warn {
+  margin-left: var(--space-2);
+  color: var(--color-alert);
+}
+
+.row-bad .row-media img {
+  opacity: 0.5;
+}
+
+.col-op {
+  text-align: right;
+}
+
+.qty-stepper {
+  display: inline-flex;
+  border: var(--rule-strong);
+}
+
+.qty-btn {
+  width: 28px;
+  height: 30px;
+  border: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.qty-btn:disabled {
+  color: var(--color-ink-30);
+  cursor: not-allowed;
+}
+
+.qty-input {
+  width: 44px;
+  height: 30px;
+  border: 0;
+  border-left: var(--rule);
+  border-right: var(--rule);
+  text-align: center;
+  font: inherit;
+  font-family: var(--font-num);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  appearance: textfield;
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+/* ---------- 结算栏 ---------- */
+
+.summary {
+  align-self: start;
+  position: sticky;
+  top: calc(var(--nav-height) + var(--space-4));
+  border: var(--rule);
+}
+
+.summary-block {
+  padding: var(--space-4);
+  border-bottom: var(--rule);
+}
+
+.summary-block:last-child {
+  border-bottom: 0;
+}
+
+.summary-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-ink-60);
+  margin-bottom: var(--space-3);
+}
+
+.summary-empty {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.panel-title {
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.panel-hint {
-  margin-top: var(--space-3);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.inline-link {
-  color: var(--color-primary-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.cart-list {
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cart-row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.cart-row:last-child {
-  border-bottom: none;
-}
-
-.cart-row.is-invalid {
-  background: var(--color-warning-soft);
-  border-radius: var(--radius-sm);
-  padding-inline: var(--space-3);
-  margin-inline: calc(var(--space-3) * -1);
-}
-
-.item-img {
-  width: 76px;
-  height: 76px;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-  background: var(--color-surface-muted);
-}
-
-.item-main {
-  min-width: 0;
-}
-
-.item-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.item-name:hover {
-  color: var(--color-primary-ink);
-}
-
-.item-shop {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.item-unit {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.item-invalid {
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-warning);
-}
-
-.item-qty {
-  justify-self: end;
-}
-
-.item-subtotal {
-  min-width: 88px;
-  text-align: right;
-  font-size: 15px;
-  font-weight: 650;
-}
-
-.item-remove {
-  padding: 4px 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition: color var(--duration-base) var(--ease-standard);
-}
-
-.item-remove:hover {
-  color: var(--color-danger);
+  font-size: var(--text-sm);
 }
 
 .address-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  gap: var(--space-2);
 }
 
-.address-option {
+.address {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--rule);
+  background: var(--color-paper);
+  text-align: left;
   cursor: pointer;
-  transition: border-color var(--duration-base) var(--ease-standard),
-    background-color var(--duration-base) var(--ease-standard);
 }
 
-.address-option:hover {
-  border-color: var(--color-border-strong);
-}
-
-.address-option.is-selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-
-.address-radio {
-  margin-top: 3px;
-  accent-color: var(--color-primary);
-}
-
-.address-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+.address.selected {
+  border-color: var(--color-ink);
+  background: var(--color-bone);
 }
 
 .address-line {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-2);
-  font-size: 14px;
-}
-
-.address-phone {
-  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 .address-detail {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  line-height: 1.5;
+  font-size: var(--text-xs);
 }
 
-.badge {
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-success-soft);
-  color: var(--color-success);
-  font-size: 11px;
-  font-weight: 600;
+.totals {
+  margin: 0 0 var(--space-4);
 }
 
-.coupon-select {
-  width: 100%;
-  margin-top: var(--space-4);
-}
-
-.summary {
-  position: sticky;
-  top: calc(var(--nav-height) + var(--space-5));
-  padding: var(--space-5) var(--space-5) var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.summary-title {
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.summary-details {
-  margin-top: var(--space-4);
-}
-
-.sum-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) 0;
-  font-size: 14px;
-  color: var(--color-text-secondary);
-}
-
-.sum-row.is-discount {
-  color: var(--color-success);
-}
-
-.sum-total {
+.total-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
-  margin-top: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-  font-size: 14px;
-  color: var(--color-text-secondary);
+  padding: var(--space-1) 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-60);
 }
 
-.sum-total strong {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--color-text);
+.total-row dd {
+  margin: 0;
+  font-family: var(--font-num);
+  color: var(--color-ink);
 }
 
-.sum-total .currency {
-  margin-right: 2px;
-  font-size: 0.9rem;
-  color: var(--color-primary-ink);
+.discount {
+  color: var(--color-alert) !important;
 }
 
-.checkout-btn {
-  width: 100%;
-  margin-top: var(--space-5);
-  min-height: 44px;
+.total-final {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--rule);
+  align-items: center;
+}
+
+.total-final dt {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
 }
 
 .summary-hint {
-  margin-top: var(--space-3);
-  font-size: 12px;
-  color: var(--color-text-muted);
-  line-height: 1.5;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
 }
 
-.empty {
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+.summary-hint.warn {
+  color: var(--color-alert);
 }
 
-.empty-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.empty-hint {
-  margin: var(--space-2) 0 var(--space-5);
-  font-size: 14px;
-  color: var(--color-text-muted);
-}
-
-@media (max-width: 900px) {
-  .cart-layout {
-    grid-template-columns: 1fr;
+@media (max-width: 1000px) {
+  .cart-body {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .summary {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: auto;
-    z-index: 50;
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.08);
-  }
-
-  .summary-title,
-  .summary-hint {
-    display: none;
-  }
-
-  .summary-details {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .sum-row {
-    display: none;
-  }
-
-  .sum-total {
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-
-  .sum-total strong {
-    font-size: 1.35rem;
-  }
-
-  .checkout-btn {
-    width: auto;
-    min-width: 140px;
-    margin-top: 0;
-  }
-
-  .cart-page {
-    padding-bottom: calc(var(--space-10) + 88px);
+    position: static;
   }
 }
 
-@media (max-width: 640px) {
-  .cart-page {
-    padding-top: var(--space-6);
+@media (max-width: 760px) {
+  .list-head {
+    display: none;
   }
 
-  .panel {
-    padding: var(--space-4);
-    border-radius: var(--radius-md);
-  }
-
-  .cart-row {
-    grid-template-columns: 64px minmax(0, 1fr) auto;
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'img main remove'
-      'img qty subtotal';
+      "main op"
+      "qty sub";
     row-gap: var(--space-2);
   }
 
-  .item-img {
-    grid-area: img;
-    width: 64px;
-    height: 64px;
-  }
-
-  .item-main {
+  .row-main {
     grid-area: main;
   }
 
-  .item-qty {
+  .col-op {
+    grid-area: op;
+  }
+
+  .col-qty {
     grid-area: qty;
-    justify-self: start;
   }
 
-  .item-subtotal {
-    grid-area: subtotal;
-    min-width: 0;
+  .col-sub {
+    grid-area: sub;
+    text-align: right;
   }
 
-  .item-remove {
-    grid-area: remove;
-    justify-self: end;
-    align-self: start;
+  .col-price {
+    display: none;
   }
 }
 </style>

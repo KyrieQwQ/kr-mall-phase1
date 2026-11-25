@@ -1,61 +1,55 @@
-/* =========================================================
-   KR商城 Design Tokens
-   主题由 html[data-theme="light|dark"] 驱动（useTheme / index.html）
-   品牌色：Indigo / Violet
-   ========================================================= */
+/* =====================================================================
+ * KR 商城 · 设计 token（货架价签体系）
+ *
+ * 规则：
+ *   1. 价格是版面主角，颜色只服务于此：墨黑承载信息，橙红只给价格与危险动作，
+ *      荧光黄只给促销价签；
+ *   2. 不用卡片：没有阴影、没有圆角，分隔靠 1px 细线；
+ *   3. 组件只允许引用语义变量，不允许硬编码色值，暗色主题才能一处生效。
+ * ===================================================================== */
 
 :root {
-  /* ---------- 品牌色阶 ---------- */
-  --brand-50: #eef2ff;
-  --brand-100: #e0e7ff;
-  --brand-200: #c7d2fe;
-  --brand-300: #a5b4fc;
-  --brand-400: #818cf8;
-  --brand-500: #6366f1;
-  --brand-600: #4f46e5;
-  --brand-700: #4338ca;
-  --brand-800: #3730a3;
-  --brand-900: #312e81;
-  --violet-500: #8b5cf6;
-  --violet-600: #7c3aed;
-  --violet-700: #6d28d9;
+  /* ---------- 色板：白底 ---------- */
+  --color-paper: #ffffff;        /* 纸白，页面底色 */
+  --color-bone: #f2f1ee;         /* 骨灰，分区与输入底色 */
+  --color-bone-strong: #e8e6e1;  /* 骨灰加深，hover 与选中底色 */
+  --color-ink: #17181a;          /* 墨，正文与标题 */
+  --color-ink-60: #5c5f66;       /* 次级文本 */
+  --color-ink-30: #9aa0a6;       /* 辅助文本、占位 */
+  --color-rule: #e4e2dd;         /* 1px 细线 */
+  --color-rule-strong: #c9c6bf;  /* 强调分隔、输入边框 */
+  --color-tag: #ffe14d;          /* 荧光黄：促销价签 */
+  --color-tag-ink: #17181a;      /* 价签上的文字 */
+  --color-alert: #e8340c;        /* 橙红：价格、促销、危险动作 */
+  --color-alert-soft: #fdece8;   /* 橙红浅底 */
+  --color-success: #1b7a4b;      /* 成功、库存充足 */
+  --color-success-soft: #eaf5ef;
+  --color-warning: #a8620a;
+  --color-warning-soft: #fdf3e3;
+  --color-on-ink: #ffffff;       /* 墨底上的文字 */
 
-  /* ---------- 语义色（亮色主题） ---------- */
-  --color-bg: #f6f7fb;
-  --color-bg-subtle: #eef1f8;
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-muted: #f2f4fa;
-  --color-border: #e4e7f0;
-  --color-border-strong: #cbd2e0;
-  --color-text: #101828;
-  --color-text-secondary: #475467;
-  --color-text-muted: #667085;
-  --color-primary: #4f46e5;
-  --color-primary-hover: #6366f1;
-  --color-primary-active: #3730a3;
-  --color-primary-soft: #eef2ff;
-  --color-primary-ink: #4f46e5;
-  --color-on-primary: #ffffff;
-  --color-success: #059669;
-  --color-success-soft: #ecfdf5;
-  --color-warning: #b45309;
-  --color-warning-soft: #fffbeb;
-  --color-danger: #dc2626;
-  --color-danger-soft: #fef2f2;
-  --color-info: #475467;
-  --color-info-soft: #f2f4fa;
-  --gradient-brand: linear-gradient(135deg, #4f46e5, #7c3aed);
-  --gradient-text: linear-gradient(90deg, #4f46e5, #7c3aed);
+  /* ---------- 排版 ---------- */
+  --font-sans: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei",
+    system-ui, -apple-system, sans-serif;
+  --font-num: "Archivo", "Inter", "Helvetica Neue", Arial, sans-serif;
 
-  /* ---------- 阴影 ---------- */
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 8px rgba(16, 24, 40, 0.05);
-  --shadow-md: 0 12px 32px rgba(16, 24, 40, 0.1);
-  --shadow-lg: 0 24px 64px rgba(16, 24, 40, 0.14);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-display: 28px;
+  --text-price: 34px;
+  --text-price-lg: 44px;
+  --text-hero: clamp(32px, 4vw, 52px);
 
-  /* ---------- 字体 ---------- */
-  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --leading-tight: 1.15;
+  --leading-base: 1.6;
+  --tracking-wide: 0.08em;
+
+  --weight-regular: 400;
+  --weight-medium: 600;
+  --weight-bold: 800;
 
   /* ---------- 间距 ---------- */
   --space-1: 4px;
@@ -68,56 +62,85 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-20: 80px;
 
-  /* ---------- 圆角 ---------- */
-  --radius-xs: 8px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-  --radius-pill: 999px;
+  /* ---------- 形 ---------- */
+  --radius: 0;
+  --shadow: none;
+  --rule: 1px solid var(--color-rule);
+  --rule-strong: 1px solid var(--color-rule-strong);
+  --container-width: 1280px;
+  --nav-height: 64px;
+  --filter-width: 216px;
 
   /* ---------- 动效 ---------- */
-  --duration-fast: 150ms;
-  --duration-base: 230ms;
-  --duration-slow: 420ms;
-  --duration-hero: 520ms;
-  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* ---------- 布局 ---------- */
-  --nav-height: 64px;
-  --container-width: 1200px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* ---------- 暗色：同一套语义变量换值 ---------- */
 html[data-theme="dark"] {
-  --color-bg: #0b0d14;
-  --color-bg-subtle: #0f1220;
-  --color-surface: #121524;
-  --color-surface-raised: #171b2c;
-  --color-surface-muted: #1b2033;
-  --color-border: #252b3d;
-  --color-border-strong: #39425a;
-  --color-text: #eef0f7;
-  --color-text-secondary: #afb7cc;
-  --color-text-muted: #8a94ab;
-  --color-primary: #5f5fef;
-  --color-primary-hover: #4f46e5;
-  --color-primary-active: #4338ca;
-  --color-primary-soft: #1e1c4a;
-  --color-primary-ink: #a5b4fc;
-  --color-on-primary: #ffffff;
-  --color-success: #34d399;
-  --color-success-soft: #10231c;
-  --color-warning: #fbbf24;
-  --color-warning-soft: #2a2110;
-  --color-danger: #f87171;
-  --color-danger-soft: #2c1417;
-  --color-info: #94a3b8;
-  --color-info-soft: #1b2033;
-  --gradient-brand: linear-gradient(135deg, #6366f1, #8b5cf6);
-  --gradient-text: linear-gradient(90deg, #a5b4fc, #c4b5fd);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --color-paper: #111315;
+  --color-bone: #1a1d20;
+  --color-bone-strong: #23272b;
+  --color-ink: #f2f1ee;
+  --color-ink-60: #a8adb3;
+  --color-ink-30: #6f757c;
+  --color-rule: #2a2e32;
+  --color-rule-strong: #3a3f44;
+  --color-tag: #ffe14d;
+  --color-tag-ink: #17181a;
+  --color-alert: #ff4d24;
+  --color-alert-soft: #2c1712;
+  --color-success: #4fbf87;
+  --color-success-soft: #14211a;
+  --color-warning: #e0a44a;
+  --color-warning-soft: #241b10;
+  --color-on-ink: #111315;
+}
+
+/* =====================================================================
+ * 过渡期别名（P7 后台换皮完成后删除）
+ *
+ * 买家端页面在 P6 已改用新的语义变量；后台与尚未重写的页面仍在引用旧名字，
+ * 这里把旧名指向新语义，避免两套 token 并存时出现「改了主题但有的地方不跟」。
+ * ===================================================================== */
+:root {
+  --color-bg: var(--color-paper);
+  --color-bg-subtle: var(--color-bone);
+  --color-surface: var(--color-paper);
+  --color-surface-raised: var(--color-paper);
+  --color-surface-muted: var(--color-bone);
+  --color-border: var(--color-rule);
+  --color-border-strong: var(--color-rule-strong);
+  --color-text: var(--color-ink);
+  --color-text-secondary: var(--color-ink-60);
+  --color-text-muted: var(--color-ink-30);
+  --color-primary: var(--color-ink);
+  --color-primary-hover: var(--color-ink);
+  --color-primary-active: var(--color-ink);
+  --color-primary-soft: var(--color-bone);
+  --color-primary-ink: var(--color-alert);
+  --color-on-primary: var(--color-on-ink);
+  --color-danger: var(--color-alert);
+  --color-danger-soft: var(--color-alert-soft);
+  --color-info: var(--color-ink-60);
+  --color-info-soft: var(--color-bone);
+
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-pill: 0;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --gradient-brand: none;
+  --gradient-text: none;
+  --ease-in-out: var(--ease-standard);
+  --duration-hero: 480ms;
 }

@@ -2,16 +2,16 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/images/brand-icon.png" />
-    <link rel="apple-touch-icon" href="/images/brand-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/images/kr-mark.svg" />
+    <link rel="apple-touch-icon" href="/images/kr-mark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F6F7FB" />
-    <title>KR商城</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>KR 商城</title>
     <style>
       /* 首屏关键背景：避免主题脚本执行前出现白闪 */
       html, body { margin: 0; }
-      html { background: #f6f7fb; }
-      html[data-theme="dark"] { background: #0b0d14; color-scheme: dark; }
+      html { background: #ffffff; }
+      html[data-theme="dark"] { background: #111315; color-scheme: dark; }
     </style>
     <script>
       // 在应用挂载前确定主题，避免硬刷新时闪烁。
@@ -28,7 +28,7 @@
           root.classList.toggle('dark', theme === 'dark')
           root.style.colorScheme = theme
           var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D14' : '#F6F7FB')
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#111315' : '#ffffff')
         } catch (e) { /* localStorage 不可用时退回默认亮色 */ }
       })()
     </script>

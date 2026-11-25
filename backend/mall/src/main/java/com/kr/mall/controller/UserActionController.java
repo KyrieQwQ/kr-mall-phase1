@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -63,6 +64,19 @@ public class UserActionController {
     public Result<Address> addAddress(@Valid @RequestBody AddressRequest body,
                                       HttpServletRequest request) {
         return Result.success(addressService.add(AuthContext.userId(request), body));
+    }
+
+    @PutMapping("/addresses/{id}")
+    public Result<Address> updateAddress(@PathVariable Long id,
+                                         @Valid @RequestBody AddressRequest body,
+                                         HttpServletRequest request) {
+        return Result.success(addressService.update(AuthContext.userId(request), id, body));
+    }
+
+    @DeleteMapping("/addresses/{id}")
+    public Result<Void> deleteAddress(@PathVariable Long id, HttpServletRequest request) {
+        addressService.delete(AuthContext.userId(request), id);
+        return Result.success();
     }
 
     // ---------------- 优惠券 ----------------

@@ -12,6 +12,12 @@ export const createCategory = (payload) => request.post('/admin/categories', pay
 export const updateCategory = (id, payload) => request.put(`/admin/categories/${id}`, payload)
 export const deleteCategory = (id) => request.delete(`/admin/categories/${id}`)
 
+// ---------------- 品牌 ----------------
+export const listAdminBrands = () => request.get('/admin/brands')
+export const createBrand = (payload) => request.post('/admin/brands', payload)
+export const updateBrand = (id, payload) => request.put(`/admin/brands/${id}`, payload)
+export const deleteBrand = (id) => request.delete(`/admin/brands/${id}`)
+
 // ---------------- 订单 ----------------
 export const listOrders = (params) => request.get('/admin/orders', { params })
 export const updateOrderStatus = (id, status) =>

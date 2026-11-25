@@ -2,13 +2,23 @@ import request from './request'
 
 /**
  * 商品分页列表。
- * @param {{ categoryId?: number, keyword?: string, page?: number, size?: number }} params
- * @returns {Promise<{content: Array, page: number, size: number, totalElements: number, totalPages: number}>}
+ * @param {{
+ *   category?: string, categoryId?: number, brand?: number[],
+ *   price?: string, spec?: string[], q?: string,
+ *   sort?: string, page?: number, size?: number
+ * }} params
  */
 export const listProducts = (params) => request.get('/products', { params })
 
-/** 商品详情 */
+/** 筛选面板：当前结果集里的品牌、规格值与价格区间 */
+export const listFacets = (params) => request.get('/products/facets', { params })
+
+/** 商品详情：含规格矩阵、SKU、参数与评价摘要 */
 export const getProduct = (id) => request.get(`/products/${id}`)
 
-/** 平台公共分类（商家的私有分类不会出现在这里） */
+/** 参数对比：最多 4 个商品 */
+export const compareProducts = (ids) =>
+  request.get('/products/compare', { params: { ids: ids.join(',') } })
+
+/** 两级分类树 */
 export const listCategories = () => request.get('/categories')

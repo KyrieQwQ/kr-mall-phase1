@@ -43,7 +43,7 @@ function applyTheme() {
 
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.setAttribute('content', theme === 'dark' ? '#0B0D14' : '#F6F7FB')
+    meta.setAttribute('content', theme === 'dark' ? '#111315' : '#ffffff')
   }
 
   if (previous && previous !== theme) {

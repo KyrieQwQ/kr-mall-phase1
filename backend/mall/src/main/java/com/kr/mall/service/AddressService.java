@@ -51,4 +51,41 @@ public class AddressService {
         address.setIsDefault(makeDefault);
         return addressRepository.save(address);
     }
+
+    /** 修改地址：只能改自己的；勾选默认时先清掉其它默认 */
+    @Transactional
+    public Address update(Long userId, Long addressId, AddressRequest request) {
+        Address address = requireOwned(userId, addressId);
+        if (Boolean.TRUE.equals(request.isDefault()) && !Boolean.TRUE.equals(address.getIsDefault())) {
+            addressRepository.clearDefault(userId);
+            address.setIsDefault(true);
+        }
+        address.setReceiver(request.receiver().trim());
+        address.setPhone(request.phone().trim());
+        address.setDetail(request.detail().trim());
+        // 托管实体由脏检查落库，不额外 save
+        return address;
+    }
+
+    /** 删除地址；删掉的如果是默认地址，把剩下的第一个设为默认，避免结算时没有可选项 */
+    @Transactional
+    public void delete(Long userId, Long addressId) {
+        Address address = requireOwned(userId, addressId);
+        boolean wasDefault = Boolean.TRUE.equals(address.getIsDefault());
+        addressRepository.delete(address);
+        if (wasDefault) {
+            addressRepository.findByUserIdOrderByIsDefaultDesc(userId).stream()
+                    .findFirst()
+                    .ifPresent(next -> {
+                        addressRepository.clearDefault(userId);
+                        next.setIsDefault(true);
+                        addressRepository.save(next);
+                    });
+        }
+    }
+
+    private Address requireOwned(Long userId, Long addressId) {
+        return addressRepository.findByIdAndUserId(addressId, userId)
+                .orElseThrow(() -> new BusinessException(403, "地址不存在或无权访问"));
+    }
 }

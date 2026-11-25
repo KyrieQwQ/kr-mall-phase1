@@ -4,7 +4,7 @@
  * meta 约定：
  * - auth:  true  -> 该页面必须登录后才能访问
  * - admin: true  -> 该页面必须是 ADMIN 角色才能访问（同时要求 auth）
- * - merchant: true -> 该页面必须是 MERCHANT 或 ADMIN 角色才能访问
+ * - merchant: true -> 该页面必须是 MERCHANT 角色才能访问
  *
  * 全局前置守卫统一处理未登录跳登录页、越权访问跳首页。
  */
@@ -12,8 +12,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { getStoredToken } from '../stores/user'
 
 const routes = [
-  // 前台用户端
+  // ---------------- 买家端 ----------------
   { path: '/', name: 'Home', component: () => import('../views/Home.vue') },
+  { path: '/c/:slug', name: 'Channel', component: () => import('../views/Channel.vue') },
+  { path: '/brand/:id', name: 'Brand', component: () => import('../views/Brand.vue') },
+  { path: '/search', name: 'Search', component: () => import('../views/Search.vue') },
+  { path: '/compare', name: 'Compare', component: () => import('../views/Compare.vue') },
   { path: '/product/:id', name: 'ProductDetail', component: () => import('../views/ProductDetail.vue') },
   { path: '/cart', name: 'Cart', component: () => import('../views/Cart.vue'), meta: { auth: true } },
   { path: '/orders', name: 'Orders', component: () => import('../views/Orders.vue'), meta: { auth: true } },
@@ -21,7 +25,7 @@ const routes = [
   { path: '/notifications', name: 'Notifications', component: () => import('../views/Notifications.vue'), meta: { auth: true } },
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue') },
 
-  // 平台管理员后台
+  // ---------------- 平台管理员后台 ----------------
   {
     path: '/admin',
     component: () => import('../views/admin/AdminLayout.vue'),
@@ -30,6 +34,7 @@ const routes = [
       { path: '', redirect: '/admin/products' },
       { path: 'products', name: 'AdminProducts', component: () => import('../views/admin/ProductManage.vue') },
       { path: 'categories', name: 'AdminCategories', component: () => import('../views/admin/CategoryManage.vue') },
+      { path: 'brands', name: 'AdminBrands', component: () => import('../views/admin/BrandManage.vue') },
       { path: 'orders', name: 'AdminOrders', component: () => import('../views/admin/OrderManage.vue') },
       { path: 'refunds', name: 'AdminRefunds', component: () => import('../views/admin/RefundManage.vue') },
       { path: 'users', name: 'AdminUsers', component: () => import('../views/admin/UserManage.vue') },
@@ -37,7 +42,7 @@ const routes = [
     ]
   },
 
-  // 商家自治后台（B2B2C）
+  // ---------------- 商家后台（POP 二期开放入驻） ----------------
   {
     path: '/merchant',
     component: () => import('../views/merchant/MerchantLayout.vue'),
@@ -47,7 +52,6 @@ const routes = [
       { path: 'dashboard', name: 'MerchantDashboard', component: () => import('../views/merchant/Dashboard.vue') },
       { path: 'analytics', name: 'MerchantAnalytics', component: () => import('../views/merchant/Analytics.vue') },
       { path: 'products', name: 'MerchantProducts', component: () => import('../views/merchant/MerchantProduct.vue') },
-      { path: 'categories', name: 'MerchantCategories', component: () => import('../views/merchant/MerchantCategory.vue') },
       { path: 'orders', name: 'MerchantOrders', component: () => import('../views/merchant/MerchantOrder.vue') },
       { path: 'refunds', name: 'MerchantRefunds', component: () => import('../views/merchant/MerchantRefund.vue') },
       { path: 'shop-setting', name: 'ShopSetting', component: () => import('../views/merchant/ShopSetting.vue') }
@@ -60,7 +64,10 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior() {
+    return { top: 0 }
+  }
 })
 
 /**

@@ -23,20 +23,19 @@ export const useCartStore = defineStore('cart', () => {
     items.value.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
   )
 
-  /** 商品总价（仅用于展示，真正结算金额由后端重算） */
+  /** 商品总价（仅用于展示，真正结算金额由后端重算）；价格取 SKU 的价格 */
   const totalPrice = computed(() =>
     items.value.reduce(
-      (sum, item) => sum + Number(item.product?.price || 0) * Number(item.quantity || 0),
+      (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
       0
     )
   )
 
-  /** 是否存在失效条目（下架/库存不足/超过库存） */
+  /** 是否存在不可售条目（下架、该规格售罄、或购买数超过 SKU 库存） */
   const hasUnavailable = computed(() =>
     items.value.some((item) => {
-      const product = item.product
-      if (!product || !product.available) return true
-      return Number(item.quantity) > Number(product.stock || 0)
+      if (!item.available) return true
+      return Number(item.quantity) > Number(item.stock || 0)
     })
   )
 
@@ -67,14 +66,14 @@ export const useCartStore = defineStore('cart', () => {
     return inFlight
   }
 
-  /** 加入购物车：已存在的条目本地累加，新商品重新拉一次带快照的列表 */
-  const add = async (productId, quantity = 1) => {
+  /** 加入购物车：购物车的计量单位是 SKU，同一 SKU 才累加 */
+  const add = async (skuId, quantity = 1) => {
     // 若首次加载还在进行，先等它结束，避免加购后立刻刷新时被旧请求覆盖
     if (inFlight) {
       try { await inFlight } catch (e) { /* 首次加载失败不阻塞加购 */ }
     }
-    await cartApi.addToCart({ productId, quantity })
-    const existing = items.value.find((item) => item.productId === productId)
+    await cartApi.addToCart({ skuId, quantity })
+    const existing = items.value.find((item) => item.skuId === skuId)
     if (existing) {
       existing.quantity = Number(existing.quantity || 0) + Number(quantity)
     } else {

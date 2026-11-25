@@ -3,6 +3,8 @@ import request from './request'
 // ---------------- 收货地址 ----------------
 export const listAddresses = () => request.get('/user-actions/addresses')
 export const addAddress = (payload) => request.post('/user-actions/addresses', payload)
+export const updateAddress = (id, payload) => request.put(`/user-actions/addresses/${id}`, payload)
+export const deleteAddress = (id) => request.delete(`/user-actions/addresses/${id}`)
 
 // ---------------- 优惠券 ----------------
 export const couponCenter = () => request.get('/user-actions/coupons/center')

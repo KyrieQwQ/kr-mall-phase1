@@ -1,208 +1,190 @@
 <template>
-  <article class="product-card">
-    <RouterLink :to="`/product/${product.id}`" class="card-link">
-      <div class="cover-wrap">
+  <article class="cell" :class="{ 'cell-out': !hasStock }">
+    <RouterLink :to="`/product/${product.id}`" class="cell-link">
+      <div class="cell-media">
         <img
-          ref="coverRef"
-          :src="product.imageUrl"
+          :src="imageSrc"
           :alt="product.name"
-          class="cover"
-          :class="{ 'is-loaded': loaded }"
           loading="lazy"
           decoding="async"
-          @load="loaded = true"
-          @error="handleImageError"
+          @error="onImageError"
         />
+        <span v-if="selfOperated" class="cell-badge">自营</span>
+        <span v-if="!hasStock" class="cell-stock">暂时缺货</span>
       </div>
-      <div class="card-body">
-        <h3 class="card-title">{{ product.name }}</h3>
-        <span class="card-shop">{{ product.shopName || '平台自营' }}</span>
-        <p class="card-desc">{{ product.description }}</p>
+
+      <div class="cell-body">
+        <p class="cell-meta">
+          <span>{{ product.brandName || '无品牌' }}</span>
+          <span class="cell-dot" aria-hidden="true">·</span>
+          <span>{{ product.shopName }}</span>
+        </p>
+        <h3 class="cell-name">{{ product.name }}</h3>
+        <p v-if="product.subTitle" class="cell-sub">{{ product.subTitle }}</p>
       </div>
     </RouterLink>
 
-    <div class="card-foot">
-      <span class="price tabular"><span class="currency">¥</span>{{ money(product.price) }}</span>
-      <el-button
-        type="primary"
-        size="small"
-        circle
-        :loading="adding"
-        :aria-label="`加入购物车：${product.name}`"
-        @click="$emit('add', product, coverRef)"
-      >
-        <el-icon v-if="added" class="success-pop" aria-hidden="true"><Check /></el-icon>
-        <el-icon v-else aria-hidden="true"><Plus /></el-icon>
-      </el-button>
+    <div class="cell-foot">
+      <PriceTag :value="product.minPrice" size="md" :suffix="isRange ? '起' : ''" />
+      <RouterLink :to="`/product/${product.id}`" class="cell-cta">
+        {{ hasOptions ? '选规格' : '查看' }}
+      </RouterLink>
     </div>
   </article>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { Check, Plus } from '@element-plus/icons-vue'
-import { money, onImageError } from '../utils/format'
+import { computed, ref } from 'vue'
+import PriceTag from './PriceTag.vue'
 
-defineProps({
-  product: { type: Object, required: true },
-  adding: { type: Boolean, default: false },
-  added: { type: Boolean, default: false }
+const props = defineProps({
+  product: { type: Object, required: true }
 })
 
-defineEmits(['add'])
+const FALLBACK = '/images/product-placeholder.svg'
 
-const coverRef = ref(null)
-const loaded = ref(false)
+const failed = ref(false)
 
-/** 图片加载失败时切换兜底图，同时结束淡入，避免长期半透明 */
-const handleImageError = (event) => {
-  onImageError(event)
-  loaded.value = true
+const imageSrc = computed(() =>
+  failed.value || !props.product.imageUrl ? FALLBACK : props.product.imageUrl
+)
+
+const hasStock = computed(() => props.product.hasStock !== false)
+
+const isRange = computed(
+  () => Number(props.product.maxPrice) > Number(props.product.minPrice)
+)
+
+/** 一期只有一个自营店铺，店铺名带「自营」即视为平台自营货 */
+const selfOperated = computed(() => String(props.product.shopName || '').includes('自营'))
+
+/** 用价格区间粗略判断是否多规格：有区间就说明规格不止一个 */
+const hasOptions = computed(() => isRange.value)
+
+function onImageError() {
+  failed.value = true
 }
 </script>
 
 <style scoped>
-.product-card {
+.cell {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: transform var(--duration-base) var(--ease-standard),
-    box-shadow var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard);
+  background: var(--color-paper);
+  padding: var(--space-4);
+  transition: background var(--duration-fast) var(--ease-standard);
 }
 
-@media (hover: hover) {
-  .product-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--color-primary);
-    box-shadow: var(--shadow-md);
-  }
+.cell:hover {
+  background: var(--color-bone);
 }
 
-.card-link {
+.cell-link {
   display: block;
   color: inherit;
 }
 
-.card-link:focus-visible {
-  outline-offset: -2px;
-}
-
-.cover-wrap {
+.cell-media {
   position: relative;
   aspect-ratio: 4 / 3;
+  background: var(--color-bone);
   overflow: hidden;
-  background: var(--color-surface-muted);
 }
 
-/* hover 时一道柔和高光扫过封面 */
-.cover-wrap::after {
-  content: '';
-  position: absolute;
-  top: -30%;
-  bottom: -30%;
-  left: -60%;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  transform: rotate(10deg);
-  transition: transform 700ms var(--ease-standard);
-  pointer-events: none;
-}
-
-@media (hover: hover) {
-  .product-card:hover .cover-wrap::after {
-    transform: translateX(420%) rotate(10deg);
-  }
-}
-
-.cover {
+.cell-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.72;
-  transition: opacity var(--duration-slow) var(--ease-standard),
-    transform var(--duration-slow) var(--ease-standard);
+  transition: transform var(--duration-slow) var(--ease-standard);
 }
 
-.cover.is-loaded {
-  opacity: 1;
+.cell:hover .cell-media img {
+  transform: scale(1.03);
 }
 
-@media (hover: hover) {
-  .product-card:hover .cover {
-    transform: scale(1.03);
-  }
+.cell-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px var(--space-2);
+  background: var(--color-tag);
+  color: var(--color-tag-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
 }
 
-.card-body {
-  padding: var(--space-4) var(--space-4) var(--space-2);
+.cell-stock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px var(--space-2);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-size: var(--text-xs);
 }
 
-.card-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 2.6em;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--color-text);
+.cell-body {
+  padding-top: var(--space-3);
 }
 
-.card-shop {
-  display: inline-block;
-  margin-top: var(--space-2);
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.card-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin-top: var(--space-2);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-
-.card-foot {
+.cell-meta {
   display: flex;
-  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--color-ink-30);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-dot {
+  color: var(--color-rule-strong);
+}
+
+.cell-name {
+  margin-top: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cell-sub {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--color-ink-60);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-foot {
+  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-4);
-  margin-top: auto;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--rule);
 }
 
-.price {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-text);
+.cell-cta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-60);
+  border-bottom: 1px solid var(--color-rule-strong);
+  padding-bottom: 1px;
+  white-space: nowrap;
 }
 
-.currency {
-  margin-right: 2px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-primary-ink);
+.cell-cta:hover {
+  color: var(--color-ink);
+  border-color: var(--color-ink);
 }
 
-@media (max-width: 640px) {
-  .price {
-    font-size: 18px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cover-wrap::after {
-    display: none;
-  }
+.cell-out .cell-media img {
+  opacity: 0.55;
 }
 </style>

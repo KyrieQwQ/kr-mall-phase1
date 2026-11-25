@@ -1,723 +1,690 @@
 <template>
-  <div class="detail-page container">
-    <button type="button" class="back-link" @click="$router.back()">
-      <el-icon aria-hidden="true"><ArrowLeft /></el-icon>
-      返回
-    </button>
+  <div v-if="product" class="detail container">
+    <nav class="crumb" aria-label="面包屑">
+      <RouterLink to="/">首页</RouterLink>
+      <span aria-hidden="true">/</span>
+      <RouterLink v-if="channel" :to="`/c/${channel.slug}`">{{ channel.name }}</RouterLink>
+      <span v-if="channel" aria-hidden="true">/</span>
+      <span class="crumb-current">{{ product.name }}</span>
+    </nav>
 
-    <div v-if="loading" class="detail-skeleton" aria-busy="true" aria-label="商品加载中">
-      <div class="skeleton skeleton-media"></div>
-      <div class="skeleton-copy">
-        <div class="skeleton skeleton-line w-30"></div>
-        <div class="skeleton skeleton-line w-80"></div>
-        <div class="skeleton skeleton-line w-60"></div>
-        <div class="skeleton skeleton-line w-40"></div>
+    <div class="detail-top">
+      <div class="gallery">
+        <img :src="imageSrc" :alt="product.name" @error="imageFailed = true" />
+      </div>
+
+      <div class="info">
+        <p class="info-brand">
+          <RouterLink v-if="product.brand" :to="`/brand/${product.brand.id}`">
+            {{ product.brand.name }}
+          </RouterLink>
+          <span v-else class="faint">无品牌</span>
+          <span class="faint">· {{ product.shopName }}</span>
+        </p>
+
+        <h1 class="info-name">{{ product.name }}</h1>
+        <p v-if="product.subTitle" class="info-sub">{{ product.subTitle }}</p>
+
+        <div class="price-block">
+          <PriceTag
+            :value="currentPrice"
+            size="lg"
+            :suffix="showFrom ? '起' : ''"
+          />
+          <span v-if="product.reviewCount" class="price-review faint">
+            已有 {{ product.reviewCount }} 条评价<span v-if="product.avgRating">
+              · 平均 {{ product.avgRating }} 分</span>
+          </span>
+        </div>
+
+        <SkuSelector
+          v-if="product.specs.length"
+          :specs="product.specs"
+          :skus="product.skus"
+          :selection="selection"
+          @update:selection="onSelect"
+        />
+
+        <div class="qty">
+          <span class="qty-label">数量</span>
+          <div class="qty-stepper">
+            <button type="button" class="qty-btn" :disabled="quantity <= 1" @click="step(-1)">−</button>
+            <input
+              v-model.number="quantity"
+              class="qty-input num"
+              type="number"
+              min="1"
+              :max="maxQuantity"
+              aria-label="购买数量"
+            />
+            <button
+              type="button"
+              class="qty-btn"
+              :disabled="quantity >= maxQuantity"
+              @click="step(1)"
+            >+</button>
+          </div>
+          <span class="qty-stock faint">
+            {{ stock > 0 ? `库存 ${stock} 件` : '暂时缺货' }}
+          </span>
+        </div>
+
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-block"
+            :disabled="!canBuy || adding"
+            @click="addToCart"
+          >
+            {{ actionLabel }}
+          </button>
+          <button type="button" class="btn" @click="addToCompare">
+            {{ inCompare ? '已在对比' : '加入对比' }}
+          </button>
+        </div>
+
+        <p v-if="hint" class="hint">{{ hint }}</p>
       </div>
     </div>
 
-    <div v-else-if="!product" class="missing">
-      <p class="missing-title">这件商品已下架或不存在</p>
-      <p class="missing-hint">可能是链接失效，也可能商品已售完。</p>
-      <el-button type="primary" @click="$router.push('/')">回到首页</el-button>
-    </div>
+    <section class="block">
+      <div class="section-head">
+        <h2 class="section-title">参数</h2>
+      </div>
+      <table class="params">
+        <tbody>
+          <tr v-for="param in product.params" :key="param.name">
+            <th scope="row">{{ param.name }}</th>
+            <td>{{ param.value }}</td>
+          </tr>
+          <tr v-if="!product.params.length">
+            <td class="faint" colspan="2">这件商品暂未填写参数</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
-    <template v-else>
-      <section class="product-main">
-        <div class="media">
-          <img
-            :src="product.imageUrl"
-            :alt="product.name"
-            class="cover"
-            :class="{ 'is-loaded': imageLoaded }"
-            @load="imageLoaded = true"
-            @error="handleImageError"
+    <section class="block">
+      <div class="section-head">
+        <h2 class="section-title">评价</h2>
+        <span class="faint">{{ reviews.total }} 条</span>
+      </div>
+
+      <div v-if="reviews.content.length" class="reviews">
+        <article v-for="review in reviews.content" :key="review.id" class="review">
+          <div class="review-head">
+            <span class="review-user">{{ review.nickname || review.username || '匿名用户' }}</span>
+            <span class="review-stars" :aria-label="`${review.rating} 分`">
+              {{ '★'.repeat(review.rating || 0) }}<span class="faint">{{
+                '★'.repeat(5 - (review.rating || 0))
+              }}</span>
+            </span>
+            <span class="review-time faint">{{ formatTime(review.createdAt) }}</span>
+          </div>
+          <p class="review-body">{{ review.content }}</p>
+        </article>
+      </div>
+      <p v-else class="faint empty-inline">还没有评价，买过的用户可以先说两句。</p>
+
+      <form v-if="reviewableOrders.length" class="review-form" @submit.prevent="submitReview">
+        <h3 class="review-form-title">写评价</h3>
+        <div class="review-form-row">
+          <label class="field-label" for="review-order">选择订单</label>
+          <select id="review-order" v-model="reviewForm.orderId" class="input">
+            <option v-for="order in reviewableOrders" :key="order.id" :value="order.id">
+              {{ order.orderNo || order.id }} · {{ formatTime(order.createdAt) }}
+            </option>
+          </select>
+        </div>
+        <div class="review-form-row">
+          <label class="field-label" for="review-rating">评分</label>
+          <select id="review-rating" v-model.number="reviewForm.rating" class="input">
+            <option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option>
+          </select>
+        </div>
+        <div class="review-form-row">
+          <label class="field-label" for="review-content">内容</label>
+          <textarea
+            id="review-content"
+            v-model="reviewForm.content"
+            class="input review-textarea"
+            rows="3"
+            maxlength="500"
+            placeholder="用起来怎么样？"
           />
         </div>
+        <button type="submit" class="btn btn-primary">提交评价</button>
+      </form>
+    </section>
+  </div>
 
-        <div class="info">
-          <p class="seller">{{ product.shopName || '平台自营' }}</p>
-          <h1 class="title">{{ product.name }}</h1>
-          <p class="desc">{{ product.description || '暂无商品描述' }}</p>
+  <div v-else-if="loading" class="container loading-block">
+    <div class="skeleton line"></div>
+    <div class="skeleton line short"></div>
+  </div>
 
-          <div class="price-block">
-            <span class="price tabular">
-              <span class="currency">¥</span>{{ money(product.price) }}
-            </span>
-            <span class="stock" :class="stockTone">{{ stockText }}</span>
-          </div>
-
-          <dl class="meta">
-            <div class="meta-row">
-              <dt>卖家</dt>
-              <dd>{{ product.shopName || '平台自营' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>库存</dt>
-              <dd class="tabular">{{ product.stock }} 件</dd>
-            </div>
-            <div v-if="hasStats" class="meta-row">
-              <dt>评价</dt>
-              <dd class="tabular">{{ avgText }} 分 · {{ product.reviewCount }} 条</dd>
-            </div>
-          </dl>
-
-          <div class="buy-row">
-            <el-input-number
-              v-model="quantity"
-              :min="1"
-              :max="Math.max(1, product.stock || 1)"
-              size="large"
-              aria-label="购买数量"
-            />
-            <el-button
-              type="primary"
-              size="large"
-              class="buy-btn"
-              :disabled="Number(product.stock) <= 0"
-              :loading="adding"
-              @click="handleAddToCart"
-            >
-              {{ Number(product.stock) > 0 ? '加入购物车' : '暂时缺货' }}
-            </el-button>
-          </div>
-          <p class="buy-hint">一次结算会按店铺拆单，可在订单页分别查看。</p>
-        </div>
-      </section>
-
-      <section class="reviews">
-        <header class="reviews-head">
-          <div>
-            <h2>商品评价</h2>
-            <p v-if="hasStats" class="reviews-meta tabular">
-              {{ avgText }} 分 · 共 {{ product.reviewCount }} 条
-            </p>
-            <p v-else class="reviews-meta">还没有评价</p>
-          </div>
-        </header>
-
-        <p v-if="reviews.length === 0" class="reviews-empty">
-          购买并支付后，可以在这里写下第一条评价。
-        </p>
-        <ul v-else class="review-list">
-          <li v-for="review in reviews" :key="review.id" class="review-item">
-            <div class="review-top">
-              <span class="sr-only">评分 {{ review.rating }} 星</span>
-              <el-rate :model-value="review.rating" disabled aria-hidden="true" />
-              <span class="review-time">{{ formatTime(review.createdAt) }}</span>
-            </div>
-            <p class="review-content">{{ review.content }}</p>
-          </li>
-        </ul>
-
-        <PagerBar
-          v-if="reviewTotal > 0"
-          :page="reviewPage"
-          :size="reviewSize"
-          :total="reviewTotal"
-          :page-sizes="[10, 20, 50]"
-          @update:page="handleReviewPageChange"
-          @update:size="handleReviewSizeChange"
-        />
-
-        <div class="review-form">
-          <h3>写评价</h3>
-
-          <template v-if="!userStore.isLoggedIn">
-            <p class="form-hint">登录后可以评价已购买的商品。</p>
-            <el-button type="primary" plain @click="goLogin">去登录</el-button>
-          </template>
-
-          <template v-else-if="reviewableOrders.length === 0">
-            <p class="form-hint">购买并支付后可评价。已经评价过的订单不会重复出现在这里。</p>
-          </template>
-
-          <template v-else>
-            <label class="field-label" for="review-order">选择订单</label>
-            <el-select
-              id="review-order"
-              v-model="selectedOrderId"
-              class="order-select"
-              placeholder="选择要评价的订单"
-            >
-              <el-option
-                v-for="order in reviewableOrders"
-                :key="order.orderId"
-                :value="order.orderId"
-                :label="`#${order.orderId} · ${order.productName}`"
-              />
-            </el-select>
-
-            <div class="rating-row">
-              <span class="field-label">评分</span>
-              <el-rate v-model="myRating" aria-label="评分" />
-            </div>
-
-            <el-input
-              v-model="myContent"
-              type="textarea"
-              :rows="3"
-              maxlength="500"
-              show-word-limit
-              placeholder="写下你的使用感受..."
-              aria-label="评价内容"
-            />
-            <el-button
-              type="primary"
-              class="submit-review"
-              :loading="submitting"
-              @click="submitReview"
-            >提交评价</el-button>
-          </template>
-        </div>
-      </section>
-    </template>
+  <div v-else class="container empty">
+    <p class="empty-title">商品不存在或已下架</p>
+    <RouterLink to="/" class="btn">回到首页</RouterLink>
   </div>
 </template>
 
 <script setup>
-/**
- * 商品详情页：商品信息、库存与加购、评价列表与统计、基于已购订单的写评价。
- * 评价必须选择已支付订单，订单列表来自后端可评价订单接口。
- */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft } from '@element-plus/icons-vue'
-import * as productApi from '../api/product'
-import * as userApi from '../api/user'
-import { useUserStore } from '../stores/user'
+import PriceTag from '../components/PriceTag.vue'
+import SkuSelector from '../components/SkuSelector.vue'
+import { getProduct, listCategories } from '../api/product'
+import { addReview, listReviewableOrders, listReviews } from '../api/user'
 import { useCartStore } from '../stores/cart'
-import { formatDateTime, money, onImageError } from '../utils/format'
-import PagerBar from '../components/PagerBar.vue'
+import { useUserStore } from '../stores/user'
+import {
+  buildMatrix,
+  defaultSelection,
+  priceRange,
+  resolveSku,
+  stockOf
+} from '../composables/useSkuMatrix'
+import { addCompare, listCompare } from '../composables/useCompare'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
 const cartStore = useCartStore()
+const userStore = useUserStore()
+
+const FALLBACK = '/images/product-placeholder.svg'
 
 const product = ref(null)
-const quantity = ref(1)
+const channel = ref(null)
 const loading = ref(true)
-const imageLoaded = ref(false)
+const imageFailed = ref(false)
+const selection = ref({})
+const quantity = ref(1)
 const adding = ref(false)
+const added = ref(false)
+const inCompare = ref(false)
+const hint = ref('')
 
-const reviews = ref([])
-const reviewPage = ref(0)
-const reviewSize = ref(10)
-const reviewTotal = ref(0)
-
+const reviews = ref({ content: [], total: 0 })
 const reviewableOrders = ref([])
-const selectedOrderId = ref(null)
-const myRating = ref(5)
-const myContent = ref('')
-const submitting = ref(false)
+const reviewForm = ref({ orderId: null, rating: 5, content: '' })
 
-const formatTime = formatDateTime
-
-const hasStats = computed(() =>
-  Number(product.value?.reviewCount || 0) > 0 || product.value?.avgRating != null
-)
-const avgText = computed(() => {
-  const value = Number(product.value?.avgRating)
-  return Number.isFinite(value) ? value.toFixed(1) : '—'
-})
-const stockTone = computed(() => {
-  const stock = Number(product.value?.stock || 0)
-  if (stock <= 0) return 'is-out'
-  return stock <= 5 ? 'is-low' : ''
-})
-const stockText = computed(() => {
-  const stock = Number(product.value?.stock || 0)
-  if (stock <= 0) return '暂时缺货'
-  return stock <= 5 ? `仅剩 ${stock} 件` : '现货充足'
+const imageSrc = computed(() => {
+  if (imageFailed.value || !product.value) {
+    return FALLBACK
+  }
+  const sku = currentSku.value
+  return sku?.imageUrl || product.value.imageUrl || FALLBACK
 })
 
-const handleImageError = (event) => {
-  onImageError(event)
-  imageLoaded.value = true
+const currentSku = computed(() => {
+  if (!product.value) {
+    return null
+  }
+  return resolveSku(
+    buildMatrix(product.value.specs, product.value.skus),
+    product.value.specs,
+    selection.value
+  )
+})
+
+const priceInfo = computed(() => priceRange(product.value?.skus || []))
+
+const currentPrice = computed(() => {
+  if (currentSku.value) {
+    return currentSku.value.price
+  }
+  return priceInfo.value.min
+})
+
+/** 没有选中 SKU 时，价格是区间的最低值，要带「起」 */
+const showFrom = computed(() => !currentSku.value && !priceInfo.value.single)
+
+const stock = computed(() => (currentSku.value ? stockOf(currentSku.value) : 0))
+
+const maxQuantity = computed(() => Math.max(1, Math.min(stock.value || 1, 99)))
+
+const canBuy = computed(() => Boolean(currentSku.value) && stock.value > 0)
+
+const actionLabel = computed(() => {
+  if (adding.value) return '加入中…'
+  if (added.value) return '已加入购物车'
+  if (!product.value?.specs?.length) return '加入购物车'
+  if (!currentSku.value) {
+    const missing = product.value.specs
+      .filter((group) => selection.value[group.id] == null)
+      .map((group) => group.name)
+    return `请选择 ${missing.join(' / ')}`
+  }
+  if (stock.value <= 0) return '该规格暂时缺货'
+  return '加入购物车'
+})
+
+function onSelect(next) {
+  selection.value = next
+  quantity.value = 1
+  hint.value = ''
 }
 
-/** 加载商品详情（含评价统计） */
-const loadProduct = async () => {
+function step(delta) {
+  const next = Number(quantity.value || 1) + delta
+  quantity.value = Math.min(Math.max(next, 1), maxQuantity.value)
+}
+
+async function loadProduct() {
+  loading.value = true
+  imageFailed.value = false
   try {
-    product.value = await productApi.getProduct(route.params.id)
+    const detail = await getProduct(route.params.id)
+    product.value = detail
+    selection.value = defaultSelection(
+      buildMatrix(detail.specs, detail.skus),
+      detail.specs
+    )
+    inCompare.value = listCompare().includes(detail.id)
+
+    // 面包屑：用分类 id 反查频道
+    if (detail.categoryId) {
+      const tree = await listCategories().catch(() => [])
+      for (const root of tree || []) {
+        if (root.id === detail.categoryId) {
+          channel.value = root
+          break
+        }
+        if (root.children?.some((child) => child.id === detail.categoryId)) {
+          channel.value = root
+          break
+        }
+      }
+    }
   } catch (e) {
     product.value = null
+  } finally {
+    loading.value = false
   }
 }
 
-/** 加载评价分页 */
-const loadReviews = async () => {
+async function loadReviews() {
   try {
-    const result = await userApi.listReviews(route.params.id, {
-      page: reviewPage.value,
-      size: reviewSize.value
-    })
-    reviews.value = result?.content || []
-    reviewTotal.value = result?.totalElements || 0
+    reviews.value = await listReviews(route.params.id, { page: 0, size: 5 })
   } catch (e) {
-    reviews.value = []
-    reviewTotal.value = 0
+    reviews.value = { content: [], total: 0 }
   }
 }
 
-/** 加载当前用户对这件商品可评价的订单；未登录不请求 */
-const loadReviewableOrders = async () => {
+async function loadReviewable() {
   if (!userStore.isLoggedIn) {
     reviewableOrders.value = []
-    selectedOrderId.value = null
     return
   }
   try {
-    reviewableOrders.value = (await userApi.listReviewableOrders(route.params.id)) || []
-    if (!selectedOrderId.value && reviewableOrders.value.length === 1) {
-      selectedOrderId.value = reviewableOrders.value[0].orderId
+    reviewableOrders.value = (await listReviewableOrders(route.params.id)) || []
+    if (reviewableOrders.value.length && !reviewForm.value.orderId) {
+      reviewForm.value.orderId = reviewableOrders.value[0].id
     }
   } catch (e) {
     reviewableOrders.value = []
   }
 }
 
-onMounted(async () => {
-  try {
-    await Promise.all([loadProduct(), loadReviews(), loadReviewableOrders()])
-  } finally {
-    loading.value = false
+async function addToCart() {
+  if (!canBuy.value) {
+    return
   }
-})
-
-const handleReviewPageChange = (nextPage) => {
-  reviewPage.value = nextPage
-  loadReviews()
-}
-
-const handleReviewSizeChange = (nextSize) => {
-  reviewSize.value = nextSize
-  reviewPage.value = 0
-  loadReviews()
-}
-
-const goLogin = () => {
-  router.push({ path: '/login', query: { redirect: route.fullPath } })
-}
-
-/** 加入购物车：未登录跳登录页，登录后直接加购 */
-const handleAddToCart = async () => {
   if (!userStore.isLoggedIn) {
-    ElMessage.warning('请先登录')
-    goLogin()
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
   adding.value = true
+  hint.value = ''
   try {
-    await cartStore.add(product.value.id, quantity.value)
-    ElMessage.success('已加入购物车')
+    await cartStore.add(currentSku.value.id, Number(quantity.value || 1))
+    added.value = true
+    window.setTimeout(() => {
+      added.value = false
+    }, 1600)
   } catch (e) {
-    /* 拦截器已提示 */
+    hint.value = e?.message || '加入购物车失败，请稍后重试'
   } finally {
     adding.value = false
   }
 }
 
-/** 提交评价：必须选择可评价订单，后端会再次校验归属与状态 */
-const submitReview = async () => {
-  if (!selectedOrderId.value) {
-    ElMessage.warning('请选择要评价的订单')
-    return
-  }
-  if (!myContent.value.trim()) {
-    ElMessage.warning('写点评价内容吧')
-    return
-  }
-  submitting.value = true
-  try {
-    await userApi.addReview({
-      productId: Number(route.params.id),
-      orderId: selectedOrderId.value,
-      rating: myRating.value,
-      content: myContent.value.trim()
-    })
-    ElMessage.success('评价成功')
-    myContent.value = ''
-    selectedOrderId.value = null
-    reviewPage.value = 0
-    await Promise.all([loadReviews(), loadProduct(), loadReviewableOrders()])
-  } catch (e) {
-    /* 拦截器已提示 */
-  } finally {
-    submitting.value = false
+function addToCompare() {
+  const result = addCompare(product.value.id)
+  if (result.ok) {
+    inCompare.value = true
+    ElMessage.success('已加入对比')
+  } else {
+    ElMessage.warning(result.reason)
   }
 }
+
+async function submitReview() {
+  if (!reviewForm.value.orderId || !reviewForm.value.content.trim()) {
+    ElMessage.warning('请选择订单并填写评价内容')
+    return
+  }
+  await addReview({
+    productId: Number(product.value.id),
+    orderId: reviewForm.value.orderId,
+    rating: reviewForm.value.rating,
+    content: reviewForm.value.content.trim()
+  })
+  reviewForm.value.content = ''
+  ElMessage.success('评价已提交')
+  await Promise.all([loadReviews(), loadProduct(), loadReviewable()])
+}
+
+function formatTime(raw) {
+  if (!raw) {
+    return ''
+  }
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) {
+    return String(raw)
+  }
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+watch(
+  () => route.params.id,
+  () => {
+    if (!route.params.id) return
+    loadProduct()
+    loadReviews()
+    loadReviewable()
+  }
+)
+
+onMounted(() => {
+  loadProduct()
+  loadReviews()
+  loadReviewable()
+})
 </script>
 
 <style scoped>
-.detail-page {
-  padding: var(--space-8) 0 var(--space-16);
+.detail {
+  padding-top: var(--space-6);
 }
 
-.back-link {
-  display: inline-flex;
+.crumb {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: var(--space-5);
-  padding: 6px 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: color var(--duration-base) var(--ease-standard);
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-30);
 }
 
-.back-link:hover {
-  color: var(--color-primary-ink);
+.crumb a:hover {
+  color: var(--color-ink);
 }
 
-.product-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: var(--space-10);
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  animation: rise-in var(--duration-slow) var(--ease-standard) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .product-main {
-    animation: none;
-  }
-}
-
-.media {
+.crumb-current {
+  color: var(--color-ink-60);
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-muted);
-  aspect-ratio: 1 / 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cover {
+.detail-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-10);
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-10);
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.gallery {
+  background: var(--color-bone);
+  aspect-ratio: 4 / 3;
+  border: var(--rule);
+}
+
+.gallery img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.72;
-  transition: opacity var(--duration-slow) var(--ease-standard);
 }
 
-.cover.is-loaded {
-  opacity: 1;
-}
-
-.info {
+.info-brand {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-60);
 }
 
-.seller {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-primary-ink);
+.info-brand a {
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-rule-strong);
 }
 
-.title {
-  margin-top: var(--space-2);
-  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
-  font-weight: 750;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-.desc {
+.info-name {
   margin-top: var(--space-3);
-  color: var(--color-text-secondary);
-  line-height: 1.7;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: var(--text-display);
+  letter-spacing: -0.02em;
+}
+
+.info-sub {
+  margin-top: var(--space-2);
+  color: var(--color-ink-60);
 }
 
 .price-block {
   display: flex;
   align-items: baseline;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin: var(--space-6) 0;
+  padding: var(--space-4) 0;
+  border-top: var(--rule);
+  border-bottom: var(--rule);
+}
+
+.price-review {
+  font-size: var(--text-xs);
+}
+
+.qty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.qty-label {
+  font-size: var(--text-sm);
+  color: var(--color-ink-60);
+}
+
+.qty-stepper {
+  display: inline-flex;
+  border: var(--rule-strong);
+}
+
+.qty-btn {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.qty-btn:disabled {
+  color: var(--color-ink-30);
+  cursor: not-allowed;
+}
+
+.qty-input {
+  width: 56px;
+  height: 34px;
+  border: 0;
+  border-left: var(--rule);
+  border-right: var(--rule);
+  text-align: center;
+  font: inherit;
+  font-family: var(--font-num);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  appearance: textfield;
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.qty-stock {
+  font-size: var(--text-xs);
+}
+
+.actions {
+  display: flex;
   gap: var(--space-3);
   margin-top: var(--space-6);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
 }
 
-.price {
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1;
-  color: var(--color-primary-ink);
+.actions .btn-primary {
+  flex: 2;
 }
 
-.currency {
-  margin-right: 3px;
-  font-size: 1.1rem;
-  font-weight: 700;
+.actions .btn {
+  flex: 1;
 }
 
-.stock {
-  font-size: 13px;
-  color: var(--color-success);
+.hint {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-alert);
 }
 
-.stock.is-low {
-  color: var(--color-warning);
+.block {
+  padding-top: var(--space-10);
 }
 
-.stock.is-out {
-  color: var(--color-text-muted);
-}
-
-.meta {
-  margin-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-
-.meta-row {
+.section-head {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
-  font-size: 14px;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
 }
 
-.meta-row dt {
-  color: var(--color-text-muted);
+.params {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
 }
 
-.meta-row dd {
-  margin: 0;
-  color: var(--color-text);
-  font-weight: 500;
+.params th,
+.params td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: var(--rule);
+  text-align: left;
+  vertical-align: top;
 }
 
-.buy-row {
-  display: flex;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-}
-
-.buy-btn {
-  flex: 1;
-  min-height: 44px;
-}
-
-.buy-hint {
-  margin-top: var(--space-3);
-  font-size: 12px;
-  color: var(--color-text-muted);
+.params th {
+  width: 160px;
+  color: var(--color-ink-60);
+  font-weight: var(--weight-regular);
 }
 
 .reviews {
-  margin-top: var(--space-6);
-  padding: var(--space-8) var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  animation: rise-in var(--duration-slow) var(--ease-standard) 80ms both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reviews {
-    animation: none;
-  }
-}
-
-.reviews-head h2 {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.reviews-meta {
-  margin-top: var(--space-2);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.reviews-empty {
-  margin-top: var(--space-5);
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
-.review-list {
-  margin: var(--space-4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.review-item {
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.review-item:last-child {
-  border-bottom: none;
-}
-
-.review-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+}
+
+.review {
+  padding: var(--space-5) 0;
+  border-bottom: var(--rule);
+}
+
+.review-head {
+  display: flex;
+  align-items: baseline;
   gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.review-user {
+  font-weight: var(--weight-medium);
+}
+
+.review-stars {
+  color: var(--color-alert);
+  font-family: var(--font-num);
 }
 
 .review-time {
-  font-size: 12px;
-  color: var(--color-text-muted);
+  margin-left: auto;
+  font-size: var(--text-xs);
 }
 
-.review-content {
+.review-body {
   margin-top: var(--space-2);
-  line-height: 1.7;
-  color: var(--color-text-secondary);
-  white-space: pre-wrap;
+  color: var(--color-ink-60);
+}
+
+.empty-inline {
+  padding: var(--space-6) 0;
 }
 
 .review-form {
   margin-top: var(--space-6);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
-}
-
-.review-form h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.form-hint {
-  margin-top: var(--space-3);
-  margin-bottom: var(--space-3);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.field-label {
-  display: block;
-  margin: var(--space-4) 0 var(--space-2);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.order-select {
-  width: min(420px, 100%);
-}
-
-.rating-row {
+  padding: var(--space-5);
+  border: var(--rule);
+  background: var(--color-bone);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 520px;
+}
+
+.review-form-title {
+  font-size: var(--text-base);
+}
+
+.review-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.review-textarea {
+  padding: var(--space-2) var(--space-3);
+  min-height: 84px;
+  resize: vertical;
+}
+
+.loading-block {
+  padding: var(--space-16) 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-.rating-row .field-label {
-  margin: 0;
-}
-
-.submit-review {
-  margin-top: var(--space-4);
-}
-
-.detail-skeleton {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: var(--space-10);
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-}
-
-.skeleton-media {
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius-lg);
-}
-
-.skeleton-copy {
-  padding-top: var(--space-4);
-}
-
-.skeleton-line {
+.loading-block .line {
   height: 16px;
-  margin-bottom: var(--space-4);
 }
 
-.w-30 { width: 30%; }
-.w-40 { width: 40%; }
-.w-60 { width: 60%; }
-.w-80 { width: 80%; }
-
-.missing {
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+.loading-block .short {
+  width: 40%;
 }
 
-.missing-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.missing-hint {
-  margin: var(--space-2) 0 var(--space-5);
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 900px) {
-  .product-main,
-  .detail-skeleton {
-    grid-template-columns: 1fr;
+@media (max-width: 860px) {
+  .detail-top {
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
-  }
-
-  .media,
-  .skeleton-media {
-    aspect-ratio: 4 / 3;
-  }
-}
-
-@media (max-width: 640px) {
-  .detail-page {
-    padding-top: var(--space-5);
-  }
-
-  .product-main,
-  .reviews {
-    padding: var(--space-5) var(--space-4);
-    border-radius: var(--radius-lg);
-  }
-
-  .buy-row {
-    flex-direction: column;
-  }
-
-  .buy-btn {
-    width: 100%;
-  }
-
-  .order-select {
-    width: 100%;
   }
 }
 </style>

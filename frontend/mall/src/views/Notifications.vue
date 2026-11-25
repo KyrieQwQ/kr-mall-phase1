@@ -1,289 +1,209 @@
 <template>
-  <div class="notifications-page container">
-    <header class="page-head">
-      <div>
-        <h1>消息通知</h1>
-        <p class="page-sub">店铺审核、售后进展与审核结果都会出现在这里。</p>
-      </div>
-      <el-button
-        v-if="unreadCount > 0"
-        plain
-        :loading="markingAll"
-        @click="markAll"
-      >全部已读</el-button>
+  <div class="notices container">
+    <header class="notices-head">
+      <h1 class="notices-title">消息通知</h1>
+      <button
+        type="button"
+        class="btn btn-sm"
+        :disabled="!items.some((item) => !item.readFlag)"
+        @click="readAll"
+      >
+        全部标为已读
+      </button>
     </header>
 
-    <el-alert v-if="loadError" type="error" :closable="false" class="load-error">
-      <template #title>消息加载失败：{{ loadError }}</template>
-      <el-button size="small" type="primary" plain @click="load">重新加载</el-button>
-    </el-alert>
+    <div v-if="loading" class="skeleton list-skeleton"></div>
 
-    <div v-if="!loading && !loadError && items.length === 0" class="empty">
-      <p class="empty-title">暂时没有消息</p>
-      <p class="empty-hint">店铺审核或售后有进展时，会在这里提醒你。</p>
+    <div v-else-if="!items.length" class="empty">
+      <p class="empty-title">还没有消息</p>
+      <p>下单、发货、售后进度都会在这里通知你。</p>
     </div>
 
-    <ul v-else class="notice-list">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        class="notice"
-        :class="{ 'is-unread': !item.read }"
-      >
-        <button type="button" class="notice-btn" @click="open(item)">
-          <span class="notice-dot" aria-hidden="true"></span>
-          <span class="notice-main">
-            <span class="notice-title">
-              {{ item.title }}
-              <span v-if="!item.read" class="sr-only">（未读）</span>
+    <template v-else>
+      <ul class="notice-list">
+        <li v-for="item in items" :key="item.id">
+          <button
+            type="button"
+            class="notice"
+            :class="{ unread: !item.readFlag }"
+            @click="open(item)"
+          >
+            <span class="notice-dot" aria-hidden="true"></span>
+            <span class="notice-main">
+              <span class="notice-title">{{ item.title }}</span>
+              <span class="notice-body faint">{{ item.content }}</span>
             </span>
-            <span class="notice-content">{{ item.content }}</span>
-            <span class="notice-time">{{ formatTime(item.createdAt) }}</span>
-          </span>
-          <el-icon class="notice-arrow" aria-hidden="true"><ArrowRight /></el-icon>
-        </button>
-      </li>
-    </ul>
+            <span class="notice-time faint">{{ formatTime(item.createdAt) }}</span>
+          </button>
+        </li>
+      </ul>
 
-    <PagerBar
-      :page="page"
-      :size="size"
-      :total="total"
-      :page-sizes="[10, 20, 50]"
-      @update:page="handlePageChange"
-      @update:size="handleSizeChange"
-    />
+      <Pager
+        :page="page"
+        :total-pages="totalPages"
+        :total-elements="total"
+        @change="goPage"
+      />
+    </template>
   </div>
 </template>
 
 <script setup>
-/**
- * 站内消息：列出当前用户的通知，点击标记已读并跳转到相关页面。
- */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight } from '@element-plus/icons-vue'
-import * as notificationApi from '../api/notification'
+import Pager from '../components/Pager.vue'
+import { listNotifications, markAllRead, markRead } from '../api/notification'
 import { useNotificationStore } from '../stores/notification'
-import { formatDateTime } from '../utils/format'
-import PagerBar from '../components/PagerBar.vue'
 
 const router = useRouter()
 const notificationStore = useNotificationStore()
 
 const items = ref([])
-const loading = ref(false)
-const loadError = ref('')
-const markingAll = ref(false)
 const page = ref(0)
-const size = ref(20)
+const totalPages = ref(0)
 const total = ref(0)
-const unreadCount = ref(0)
+const loading = ref(false)
 
-const formatTime = formatDateTime
-
-const load = async () => {
+async function load() {
   loading.value = true
-  loadError.value = ''
   try {
-    const result = await notificationApi.listNotifications({
-      page: page.value,
-      size: size.value
-    })
-    items.value = result?.content || []
-    total.value = result?.totalElements || 0
-    unreadCount.value = items.value.filter((item) => !item.read).length
-    await notificationStore.loadUnread()
+    const result = await listNotifications({ page: page.value, size: 10 })
+    items.value = result.content || []
+    total.value = result.totalElements || 0
+    totalPages.value = result.totalPages || 0
   } catch (e) {
-    loadError.value = e?.message || '网络异常'
+    items.value = []
   } finally {
     loading.value = false
   }
 }
 
-onMounted(load)
-
-const handlePageChange = (nextPage) => {
-  page.value = nextPage
+function goPage(next) {
+  page.value = next
   load()
 }
 
-const handleSizeChange = (nextSize) => {
-  size.value = nextSize
-  page.value = 0
-  load()
-}
-
-const open = async (item) => {
-  if (!item.read) {
-    try {
-      await notificationApi.markRead(item.id)
-      item.read = true
-      unreadCount.value = Math.max(0, unreadCount.value - 1)
-      notificationStore.unread = Math.max(0, notificationStore.unread - 1)
-    } catch (e) {
-      /* 标记失败不阻止跳转 */
-    }
+async function open(item) {
+  if (!item.readFlag) {
+    await markRead(item.id).catch(() => {})
+    item.readFlag = true
+    notificationStore.loadUnread?.()
   }
   if (item.link) {
     router.push(item.link)
   }
 }
 
-const markAll = async () => {
-  markingAll.value = true
-  try {
-    await notificationApi.markAllRead()
-    items.value.forEach((item) => { item.read = true })
-    unreadCount.value = 0
-    notificationStore.unread = 0
-  } catch (e) {
-    /* 拦截器已提示 */
-  } finally {
-    markingAll.value = false
-  }
+async function readAll() {
+  await markAllRead()
+  items.value = items.value.map((item) => ({ ...item, readFlag: true }))
+  notificationStore.loadUnread?.()
 }
+
+function formatTime(raw) {
+  if (!raw) {
+    return ''
+  }
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) {
+    return String(raw)
+  }
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(
+    date.getMinutes()
+  )}`
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
-.notifications-page {
-  padding: var(--space-10) 0 var(--space-16);
+.notices {
+  padding-top: var(--space-10);
+  max-width: 900px;
 }
 
-.page-head {
+.notices-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
 }
 
-.page-head h1 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
-  font-weight: 750;
-  letter-spacing: -0.01em;
-}
-
-.page-sub {
-  margin-top: var(--space-1);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.load-error {
-  margin-bottom: var(--space-5);
+.notices-title {
+  font-size: var(--text-display);
+  letter-spacing: -0.03em;
 }
 
 .notice-list {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
 .notice {
-  border-bottom: 1px solid var(--color-border);
-}
-
-.notice:last-child {
-  border-bottom: none;
-}
-
-.notice.is-unread {
-  background: var(--color-primary-soft);
-}
-
-.notice-btn {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--space-4) var(--space-5);
-  border: none;
-  background: transparent;
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: var(--rule);
+  background: none;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-base) var(--ease-standard);
 }
 
-.notice-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+.notice:hover .notice-title {
+  color: var(--color-alert);
 }
 
 .notice-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-top: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: 8px;
   background: transparent;
 }
 
-.notice.is-unread .notice-dot {
-  background: var(--color-primary);
+.notice.unread .notice-dot {
+  background: var(--color-alert);
 }
 
 .notice-main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1;
+  gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .notice-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--color-ink-60);
 }
 
-.notice-content {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  line-height: 1.6;
+.notice.unread .notice-title {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+.notice-body {
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .notice-time {
-  font-size: 12px;
-  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
-.notice-arrow {
-  flex: none;
-  margin-top: 4px;
-  color: var(--color-text-muted);
-}
-
-.empty {
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-}
-
-.empty-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.empty-hint {
-  margin-top: var(--space-2);
-  font-size: 14px;
-  color: var(--color-text-muted);
-}
-
-@media (max-width: 640px) {
-  .notifications-page {
-    padding-top: var(--space-6);
-  }
-
-  .notice-btn {
-    padding: var(--space-4);
-  }
+.list-skeleton {
+  height: 240px;
+  margin-top: var(--space-4);
 }
 </style>

@@ -1,840 +1,428 @@
 <template>
-  <div class="orders-page container">
-    <header class="page-head">
-      <div>
-        <h1>我的订单</h1>
-        <p class="page-sub">按状态查看订单进度，未支付订单超时会自动关闭。</p>
-      </div>
+  <div class="orders container">
+    <header class="orders-head">
+      <h1 class="orders-title">我的订单</h1>
+      <nav class="tabs" aria-label="订单状态">
+        <button
+          v-for="tab in tabs"
+          :key="tab.value"
+          type="button"
+          class="tab"
+          :class="{ active: status === tab.value }"
+          :aria-pressed="status === tab.value"
+          @click="changeTab(tab.value)"
+        >
+          {{ tab.label }}
+        </button>
+      </nav>
     </header>
 
-    <div class="status-filter" role="group" aria-label="按状态筛选订单">
-      <button
-        v-for="option in STATUS_FILTERS"
-        :key="option.value"
-        type="button"
-        class="filter-chip"
-        :class="{ active: statusFilter === option.value }"
-        :aria-pressed="statusFilter === option.value"
-        @click="handleStatusChange(option.value)"
-      >{{ option.label }}</button>
+    <div v-if="loading" class="skeleton list-skeleton"></div>
+
+    <div v-else-if="!orders.length" class="empty">
+      <p class="empty-title">这里还没有订单</p>
+      <p>下单后可以在这里查看进度、支付与售后。</p>
+      <RouterLink to="/" class="btn">去逛逛</RouterLink>
     </div>
 
-    <el-alert v-if="loadError" type="error" :closable="false" class="load-error">
-      <template #title>订单加载失败：{{ loadError }}</template>
-      <el-button size="small" type="primary" plain @click="loadOrders">重新加载</el-button>
-    </el-alert>
-
-    <div v-if="!loading && !loadError && orders.length === 0" class="empty">
-      <p class="empty-title">没有符合条件的订单</p>
-      <p class="empty-hint">{{ statusFilter ? '换个状态看看，或者去首页逛逛。' : '下单后可以在这里跟踪进度。' }}</p>
-      <el-button type="primary" @click="$router.push('/')">去逛逛</el-button>
-    </div>
-
-    <div v-else class="order-list">
-      <article
-        v-for="(order, index) in orders"
-        :key="order.id"
-        class="order-card"
-        :class="[
-          `is-${String(order.status).toLowerCase()}`,
-          { 'is-highlighted': highlightId === order.id }
-        ]"
-        :style="{ animationDelay: `${Math.min(index, 8) * 40}ms` }"
-      >
+    <template v-else>
+      <article v-for="order in orders" :key="order.id" class="order">
         <header class="order-head">
-          <div class="order-ident">
-            <span class="order-no tabular">#{{ order.id }}</span>
-            <span class="order-time">{{ formatTime(order.createdAt) }}</span>
+          <div class="order-meta">
+            <span class="order-no num">#{{ order.id }}</span>
+            <span class="faint">{{ formatTime(order.createdAt) }}</span>
+            <span class="faint">{{ order.receiverName }} · {{ order.receiverPhone }}</span>
           </div>
-          <span class="status-badge" :class="`badge-${String(order.status).toLowerCase()}`">
-            {{ getStatusText(order.status) }}
+          <span class="order-status" :class="`status-${order.status}`">
+            {{ order.statusLabel || statusLabel(order.status) }}
           </span>
         </header>
 
-        <ol v-if="showProgress(order.status)" class="steps" aria-label="订单进度">
-          <li
-            v-for="(step, stepIndex) in STEPS"
-            :key="step.status"
-            :class="{ done: stepIndex <= currentStep(order.status), current: stepIndex === currentStep(order.status) }"
-            :aria-current="stepIndex === currentStep(order.status) ? 'step' : undefined"
-          >
-            <span class="dot" aria-hidden="true"></span>
-            <span class="step-label">{{ step.label }}</span>
-          </li>
-        </ol>
-        <p v-else-if="order.status === 'CANCELLED'" class="state-note">
-          订单已取消，库存与优惠券已退回。
-        </p>
-        <p v-else-if="order.status === 'REFUNDING'" class="state-note">
-          退款申请已提交，等待商家或平台审核。
-        </p>
-        <p v-else-if="order.status === 'REFUNDED'" class="state-note">
-          退款已完成，库存与优惠券已退回。
-        </p>
-        <p v-else-if="order.status === 'RETURNING'" class="state-note">
-          {{ order.refund?.status === 'APPROVED'
-            ? '商家已同意退货，请填写退货物流单号。'
-            : '退货申请已提交，等待商家审核。' }}
-        </p>
-        <p v-else-if="order.status === 'RETURN_SHIPPED'" class="state-note">
-          已寄回（单号 {{ order.refund?.trackingNo || '—' }}），等待商家确认收货。
-        </p>
-
         <ul class="order-items">
           <li v-for="item in order.items" :key="item.id" class="order-item">
-            <img
-              :src="item.productImage || fallback"
-              :alt="item.productName || '已删除商品'"
-              class="item-img"
-              @error="onImgError"
-            />
-            <span class="item-name">{{ item.productName || '已删除商品' }}</span>
-            <span class="item-qty tabular">× {{ Number(item.quantity || 0) }}</span>
-            <span class="item-price tabular">¥{{ money(item.price) }}</span>
+            <RouterLink :to="`/product/${item.productId}`" class="item-media">
+              <img :src="item.productImage || FALLBACK" :alt="item.productName" />
+            </RouterLink>
+            <div class="item-main">
+              <RouterLink :to="`/product/${item.productId}`" class="item-name">
+                {{ item.productName }}
+              </RouterLink>
+              <p class="faint item-spec">{{ item.skuSpecText || '默认规格' }}</p>
+            </div>
+            <span class="item-price num">¥{{ formatMoney(item.price) }}</span>
+            <span class="item-qty num faint">× {{ item.quantity }}</span>
           </li>
         </ul>
 
         <footer class="order-foot">
-          <span class="foot-meta">共 {{ getTotalQty(order.items) }} 件</span>
-          <span v-if="Number(order.discountAmount) > 0" class="foot-meta is-discount">
-            已优惠 ¥{{ Number(order.discountAmount).toFixed(2) }}
-          </span>
-          <span class="foot-total">
-            实付
-            <strong class="tabular"><span class="currency">¥</span>{{ money(order.totalAmount) }}</strong>
-          </span>
-          <div v-if="order.status === 'PENDING'" class="foot-actions">
-            <el-button
-              type="primary"
-              size="small"
-              :loading="actingId === order.id"
-              @click="pay(order)"
-            >去支付</el-button>
-            <el-button
-              size="small"
-              :loading="actingId === order.id"
-              @click="cancel(order)"
-            >取消订单</el-button>
+          <div class="order-sum">
+            <span class="faint">商品 {{ totalQuantity(order) }} 件</span>
+            <span class="faint" v-if="Number(order.discountAmount) > 0">
+              优惠 −¥{{ formatMoney(order.discountAmount) }}
+            </span>
+            <span class="order-amount">
+              实付 <PriceTag :value="order.totalAmount" size="sm" />
+            </span>
           </div>
-          <div v-else-if="order.status === 'PAID'" class="foot-actions">
-            <el-button size="small" @click="openAfterSale(order, 'REFUND')">申请退款</el-button>
-          </div>
-          <div
-            v-else-if="order.status === 'SHIPPED' || order.status === 'COMPLETED'"
-            class="foot-actions"
-          >
-            <el-button size="small" @click="openAfterSale(order, 'RETURN')">申请退货</el-button>
-          </div>
-          <div
-            v-else-if="order.status === 'RETURNING' && order.refund?.status === 'APPROVED'"
-            class="foot-actions"
-          >
-            <el-button size="small" type="primary" @click="openShip(order)">填写退货单号</el-button>
+
+          <div class="order-actions">
+            <template v-if="order.status === 'PENDING'">
+              <button type="button" class="btn btn-sm btn-primary" @click="pay(order)">去支付</button>
+              <button type="button" class="btn btn-sm" @click="cancel(order)">取消订单</button>
+            </template>
+
+            <template v-else-if="order.status === 'PAID'">
+              <button type="button" class="btn btn-sm" @click="refund(order)">申请退款</button>
+            </template>
+
+            <template v-else-if="order.status === 'SHIPPED' || order.status === 'COMPLETED'">
+              <button type="button" class="btn btn-sm" @click="refund(order, true)">
+                退货退款
+              </button>
+            </template>
+
+            <template v-else-if="order.status === 'RETURNING'">
+              <button type="button" class="btn btn-sm" @click="shipReturn(order)">
+                填写退货单号
+              </button>
+            </template>
+
+            <RouterLink :to="`/product/${order.items[0]?.productId}`" class="btn btn-sm">
+              再次购买
+            </RouterLink>
           </div>
         </footer>
-
-        <p v-if="order.status === 'PENDING'" class="pending-hint">
-          未支付订单超时后会自动关闭，库存与优惠券将自动退回。
-        </p>
       </article>
-    </div>
 
-    <PagerBar
-      v-if="total > 0"
-      :page="page"
-      :size="size"
-      :total="total"
-      :page-sizes="PAGE_SIZE_OPTIONS"
-      @update:page="handlePageChange"
-      @update:size="handleSizeChange"
-    />
-
-    <el-dialog
-      v-model="refundVisible"
-      :title="refundMode === 'RETURN' ? '申请退货' : '申请退款'"
-      width="460px"
-    >
-      <p class="refund-hint">
-        订单 #{{ refundOrderId }}。{{ refundMode === 'RETURN'
-          ? '商家同意后请寄回商品并填写物流单号，商家确认收货后退款。'
-          : '提交后等待商家或平台审核；仅未发货订单可退款。' }}
-      </p>
-      <label class="field-label" for="refund-reason">申请原因</label>
-      <el-input
-        id="refund-reason"
-        v-model="refundReason"
-        type="textarea"
-        :rows="3"
-        maxlength="500"
-        show-word-limit
-        placeholder="请说明退款或退货原因"
+      <Pager
+        :page="page"
+        :total-pages="totalPages"
+        :total-elements="total"
+        @change="goPage"
       />
-      <template #footer>
-        <el-button @click="refundVisible = false">取消</el-button>
-        <el-button type="primary" :loading="refunding" @click="submitRefund">提交申请</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="shipVisible" title="填写退货物流单号" width="420px">
-      <p class="refund-hint">订单 #{{ shipOrderId }}。填写后等待商家确认收货。</p>
-      <label class="field-label" for="return-tracking">物流单号</label>
-      <el-input
-        id="return-tracking"
-        v-model="trackingNo"
-        maxlength="64"
-        placeholder="如：SF1234567890"
-      />
-      <template #footer>
-        <el-button @click="shipVisible = false">取消</el-button>
-        <el-button type="primary" :loading="shipping" @click="submitShip">提交</el-button>
-      </template>
-    </el-dialog>
+    </template>
   </div>
 </template>
 
 <script setup>
-/**
- * 我的订单页。
- * 状态进度让用户不用读状态文字也能知道订单走到哪一步；
- * 支付/取消仍调用原接口，成功后刷新列表，仅当订单仍在列表中时高亮一次。
- */
-import { onBeforeUnmount, ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import * as orderApi from '../api/order'
+import PriceTag from '../components/PriceTag.vue'
+import Pager from '../components/Pager.vue'
+import { applyRefund, cancelOrder, listOrders, payOrder, shipReturn as shipReturnApi } from '../api/order'
 import { statusLabel } from '../constants/order'
-import { FALLBACK_IMAGE, formatDateTime, money, int, onImageError } from '../utils/format'
-import PagerBar from '../components/PagerBar.vue'
 
-const PAGE_SIZE_OPTIONS = [10, 20, 50]
+const FALLBACK = '/images/product-placeholder.svg'
 
-const STATUS_FILTERS = [
+const tabs = [
   { value: '', label: '全部' },
   { value: 'PENDING', label: '待支付' },
   { value: 'PAID', label: '已支付' },
   { value: 'SHIPPED', label: '已发货' },
   { value: 'COMPLETED', label: '已完成' },
-  { value: 'CANCELLED', label: '已取消' },
-  { value: 'REFUNDING', label: '退款中' },
-  { value: 'REFUNDED', label: '已退款' },
-  { value: 'RETURNING', label: '退货中' },
-  { value: 'RETURN_SHIPPED', label: '已寄回' }
+  { value: 'REFUNDING', label: '退款中' }
 ]
-
-const STEPS = [
-  { status: 'PENDING', label: '待支付' },
-  { status: 'PAID', label: '已支付' },
-  { status: 'SHIPPED', label: '已发货' },
-  { status: 'COMPLETED', label: '已完成' }
-]
-
-const STEP_INDEX = { PENDING: 0, PAID: 1, SHIPPED: 2, COMPLETED: 3 }
 
 const orders = ref([])
-const loading = ref(true)
-const loadError = ref('')
-const actingId = ref(null)
-const highlightId = ref(null)
-const refundVisible = ref(false)
-const refundOrderId = ref(null)
-const refundMode = ref('REFUND')
-const refundReason = ref('')
-const refunding = ref(false)
-const shipVisible = ref(false)
-const shipOrderId = ref(null)
-const trackingNo = ref('')
-const shipping = ref(false)
-const statusFilter = ref('')
+const status = ref('')
 const page = ref(0)
-const size = ref(10)
+const totalPages = ref(0)
 const total = ref(0)
+const loading = ref(false)
 
-const fallback = FALLBACK_IMAGE
-const onImgError = onImageError
-const formatTime = formatDateTime
-const getStatusText = statusLabel
-const getTotalQty = (items) =>
-  (items || []).reduce((sum, item) => sum + int(item.quantity), 0)
-const currentStep = (status) => STEP_INDEX[status] ?? 0
-const showProgress = (status) => status in STEP_INDEX
-
-let highlightTimer = null
-
-onBeforeUnmount(() => {
-  if (highlightTimer) clearTimeout(highlightTimer)
-})
-
-const loadOrders = async () => {
+async function load() {
   loading.value = true
-  loadError.value = ''
   try {
-    const result = await orderApi.listOrders({
-      status: statusFilter.value || undefined,
+    const result = await listOrders({
+      status: status.value || undefined,
       page: page.value,
-      size: size.value
+      size: 10
     })
-    orders.value = result?.content || []
-    total.value = result?.totalElements || 0
+    orders.value = result.content || []
+    total.value = result.totalElements || 0
+    totalPages.value = result.totalPages || 0
   } catch (e) {
-    loadError.value = e?.message || '网络异常'
+    orders.value = []
   } finally {
     loading.value = false
   }
 }
 
-onMounted(loadOrders)
-
-const handleStatusChange = (value) => {
-  if (statusFilter.value === value) return
-  statusFilter.value = value
+function changeTab(value) {
+  status.value = value
   page.value = 0
-  loadOrders()
+  load()
 }
 
-const handlePageChange = (nextPage) => {
-  page.value = nextPage
-  loadOrders()
+function goPage(next) {
+  page.value = next
+  load()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const handleSizeChange = (nextSize) => {
-  size.value = nextSize
-  page.value = 0
-  loadOrders()
+function totalQuantity(order) {
+  return (order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0)
 }
 
-/** 刷新后若该订单仍在列表，高亮一次；不在列表（例如待支付筛选下已支付）就不做延迟 */
-const flashIfPresent = (orderId) => {
-  if (highlightTimer) clearTimeout(highlightTimer)
-  highlightId.value = orderId
-  highlightTimer = setTimeout(() => {
-    highlightId.value = null
-  }, 600)
+function formatMoney(value) {
+  return Number(value || 0).toFixed(2)
 }
 
-const doAction = async (order, action) => {
-  if (actingId.value) return
-  actingId.value = order.id
-  try {
-    await action()
-    await loadOrders()
-    if (orders.value.some((entry) => entry.id === order.id)) {
-      flashIfPresent(order.id)
-    }
-  } catch (e) {
-    /* 拦截器已提示 */
-  } finally {
-    actingId.value = null
+function formatTime(raw) {
+  if (!raw) {
+    return ''
   }
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) {
+    return String(raw)
+  }
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`
 }
 
-const pay = (order) => doAction(order, async () => {
-  await orderApi.payOrder(order.id)
+async function pay(order) {
+  await payOrder(order.id)
   ElMessage.success('支付成功')
-})
-
-const openAfterSale = (order, mode) => {
-  refundOrderId.value = order.id
-  refundMode.value = mode
-  refundReason.value = ''
-  refundVisible.value = true
+  await load()
 }
 
-const submitRefund = async () => {
-  if (!refundReason.value.trim()) {
-    ElMessage.warning('请填写申请原因')
+async function cancel(order) {
+  try {
+    await ElMessageBox.confirm('取消后库存与优惠券会退回，确认取消这笔订单？', '取消订单', {
+      confirmButtonText: '取消订单',
+      cancelButtonText: '再想想'
+    })
+  } catch (e) {
     return
   }
-  refunding.value = true
-  try {
-    await orderApi.applyRefund(refundOrderId.value, refundReason.value.trim())
-    ElMessage.success(refundMode.value === 'RETURN'
-      ? '退货申请已提交，请等待商家审核'
-      : '退款申请已提交，请等待审核')
-    refundVisible.value = false
-    await loadOrders()
-  } catch (e) {
-    /* 拦截器已提示 */
-  } finally {
-    refunding.value = false
-  }
+  await cancelOrder(order.id)
+  ElMessage.success('订单已取消')
+  await load()
 }
 
-const openShip = (order) => {
-  shipOrderId.value = order.id
-  trackingNo.value = ''
-  shipVisible.value = true
-}
-
-const submitShip = async () => {
-  if (!trackingNo.value.trim()) {
-    ElMessage.warning('请填写退货物流单号')
-    return
-  }
-  shipping.value = true
+async function refund(order, isReturn = false) {
+  let reason = ''
   try {
-    await orderApi.shipReturn(shipOrderId.value, trackingNo.value.trim())
-    ElMessage.success('已提交物流单号，等待商家确认收货')
-    shipVisible.value = false
-    await loadOrders()
-  } catch (e) {
-    /* 拦截器已提示 */
-  } finally {
-    shipping.value = false
-  }
-}
-
-const cancel = async (order) => {
-  try {
-    await ElMessageBox.confirm(
-      '取消后库存与优惠券会退回，确定取消该订单吗？', '取消订单',
-      { type: 'warning', confirmButtonText: '确定取消', cancelButtonText: '再想想' }
+    const result = await ElMessageBox.prompt(
+      isReturn ? '说明退货原因，商家审核通过后需要寄回商品。' : '说明退款原因。',
+      isReturn ? '申请退货退款' : '申请退款',
+      {
+        confirmButtonText: '提交申请',
+        cancelButtonText: '取消',
+        inputPlaceholder: '例如：不想要了',
+        inputValidator: (value) => (value && value.trim() ? true : '请填写原因')
+      }
     )
+    reason = result.value.trim()
   } catch (e) {
     return
   }
-  await doAction(order, async () => {
-    await orderApi.cancelOrder(order.id)
-    ElMessage.success('订单已取消，库存与优惠券已退回')
-  })
+  await applyRefund(order.id, reason)
+  ElMessage.success('售后申请已提交')
+  await load()
 }
+
+async function shipReturn(order) {
+  let trackingNo = ''
+  try {
+    const result = await ElMessageBox.prompt('填写寄回的快递单号，商家收到后处理退款。', '退货单号', {
+      confirmButtonText: '提交',
+      cancelButtonText: '取消',
+      inputValidator: (value) => (value && value.trim() ? true : '请填写快递单号')
+    })
+    trackingNo = result.value.trim()
+  } catch (e) {
+    return
+  }
+  await shipReturnApi(order.id, trackingNo)
+  ElMessage.success('退货单号已提交')
+  await load()
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
-.orders-page {
-  padding: var(--space-10) 0 var(--space-16);
+.orders {
+  padding-top: var(--space-10);
 }
 
-.page-head h1 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
-  font-weight: 750;
-  letter-spacing: -0.01em;
+.orders-head {
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
 }
 
-.page-sub {
-  margin-top: var(--space-1);
-  font-size: 13px;
-  color: var(--color-text-muted);
+.orders-title {
+  font-size: var(--text-display);
+  letter-spacing: -0.03em;
 }
 
-.status-filter {
+.tabs {
   display: flex;
-  gap: var(--space-2);
-  margin: var(--space-5) 0 var(--space-6);
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.status-filter::-webkit-scrollbar {
-  display: none;
-}
-
-.filter-chip {
-  flex: none;
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard);
-}
-
-.filter-chip:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary-ink);
-}
-
-.filter-chip.active {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.load-error {
-  margin-bottom: var(--space-5);
-}
-
-.order-list {
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--space-5);
+  margin-top: var(--space-4);
 }
 
-.order-card {
-  padding: var(--space-5) var(--space-6) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  animation: rise-in var(--duration-slow) var(--ease-standard) both;
-  transition: border-color var(--duration-slow) var(--ease-standard),
-    box-shadow var(--duration-slow) var(--ease-standard);
+.tab {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink-60);
+  font-size: var(--text-sm);
+  cursor: pointer;
 }
 
-.order-card.is-highlighted {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-soft);
+.tab:hover {
+  color: var(--color-ink);
 }
 
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.tab.active {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+.order {
+  border: var(--rule);
+  margin-top: var(--space-4);
 }
 
 .order-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bone);
+  border-bottom: var(--rule);
+  font-size: var(--text-xs);
+}
+
+.order-meta {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
-.order-ident {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .order-no {
-  font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--weight-medium);
+  color: var(--color-ink);
 }
 
-.order-time {
-  font-size: 12px;
-  color: var(--color-text-muted);
+.order-status {
+  font-weight: var(--weight-medium);
+  color: var(--color-ink);
 }
 
-.status-badge {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.badge-pending {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.badge-paid {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-ink);
-}
-
-.badge-shipped {
-  background: var(--color-info-soft);
-  color: var(--color-info);
-}
-
-.badge-completed {
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.badge-cancelled {
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-}
-
-.badge-refunding {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.badge-refunded {
-  background: var(--color-info-soft);
-  color: var(--color-info);
-}
-
-.badge-returning {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.badge-return_shipped {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-ink);
-}
-
-.steps {
-  display: flex;
-  margin: var(--space-5) 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-
-.steps li {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.steps li::before {
-  content: '';
-  position: absolute;
-  top: 5px;
-  left: -50%;
-  width: 100%;
-  height: 2px;
-  background: var(--color-border);
-  z-index: 0;
-}
-
-.steps li:first-child::before {
-  display: none;
-}
-
-.steps li.done::before {
-  background: var(--color-primary);
-}
-
-.dot {
-  position: relative;
-  z-index: 1;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--color-border-strong);
-  border-radius: 50%;
-  background: var(--color-surface);
-}
-
-.steps li.done .dot {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.steps li.current .dot {
-  box-shadow: 0 0 0 4px var(--color-primary-soft);
-}
-
-.order-card.is-pending .steps li.current .dot {
-  animation: step-pulse 2.4s var(--ease-in-out) infinite;
-}
-
-@keyframes step-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 4px var(--color-primary-soft);
-  }
-  50% {
-    box-shadow: 0 0 0 7px var(--color-primary-soft);
-  }
-}
-
-.steps li.done {
-  color: var(--color-text-secondary);
-}
-
-.steps li.current {
-  color: var(--color-primary-ink);
-  font-weight: 600;
-}
-
-.state-note {
-  margin: var(--space-4) 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.refund-hint {
-  margin-bottom: var(--space-4);
-  font-size: 13px;
-  color: var(--color-text-muted);
-  line-height: 1.6;
-}
-
-.field-label {
-  display: block;
-  margin-bottom: var(--space-2);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
+.status-PENDING { color: var(--color-alert); }
+.status-CANCELLED { color: var(--color-ink-30); }
+.status-REFUNDING,
+.status-RETURNING { color: var(--color-warning); }
 
 .order-items {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--color-border);
 }
 
 .order-item {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: 72px minmax(0, 1fr) 90px 60px;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--rule);
 }
 
-.item-img {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-xs);
+.order-item:last-child {
+  border-bottom: 0;
+}
+
+.item-media {
+  width: 72px;
+  height: 54px;
+  background: var(--color-bone);
+}
+
+.item-media img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  background: var(--color-surface-muted);
 }
 
 .item-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 
-.item-qty {
-  font-size: 13px;
-  color: var(--color-text-muted);
+.item-name:hover {
+  color: var(--color-alert);
+}
+
+.item-spec {
+  font-size: var(--text-xs);
+  margin-top: 2px;
 }
 
 .item-price {
-  font-size: 13px;
-  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-ink-60);
+}
+
+.item-qty {
+  font-size: var(--text-xs);
+  text-align: right;
 }
 
 .order-foot {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-4);
-  padding-top: var(--space-4);
-  font-size: 13px;
-  color: var(--color-text-muted);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--rule);
 }
 
-.foot-meta.is-discount {
-  color: var(--color-success);
+.order-sum {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
 }
 
-.foot-total {
+.order-amount {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
-  color: var(--color-text-secondary);
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink-60);
 }
 
-.foot-total strong {
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: var(--color-text);
-}
-
-.foot-total .currency {
-  margin-right: 2px;
-  font-size: 0.8rem;
-  color: var(--color-primary-ink);
-}
-
-.foot-actions {
+.order-actions {
   display: flex;
   gap: var(--space-2);
 }
 
-.pending-hint {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px dashed var(--color-border);
-  text-align: right;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.empty {
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-}
-
-.empty-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.empty-hint {
-  margin: var(--space-2) 0 var(--space-5);
-  font-size: 14px;
-  color: var(--color-text-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .order-card {
-    animation: none;
-  }
-
-  .order-card.is-pending .steps li.current .dot {
-    animation: none;
-  }
+.list-skeleton {
+  height: 220px;
+  margin-top: var(--space-4);
 }
 
 @media (max-width: 640px) {
-  .orders-page {
-    padding-top: var(--space-6);
+  .order-item {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+      "media main"
+      "price qty";
+    row-gap: var(--space-2);
   }
 
-  .order-card {
-    padding: var(--space-4);
-  }
-
-  .order-head {
-    align-items: flex-start;
-  }
-
-  .order-ident {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .steps {
-    margin-top: var(--space-4);
-  }
-
-  .step-label {
-    font-size: 11px;
-  }
-
-  .order-foot {
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .foot-meta {
-    order: 3;
-  }
-
-  .foot-total {
-    order: 1;
-  }
-
-  .foot-actions {
-    order: 2;
-  }
-
-  .pending-hint {
-    text-align: left;
-  }
+  .item-media { grid-area: media; }
+  .item-main { grid-area: main; }
+  .item-price { grid-area: price; }
+  .item-qty { grid-area: qty; text-align: right; }
 }
 </style>
