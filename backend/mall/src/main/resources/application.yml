@@ -21,7 +21,9 @@ spring:
     # 需要返回的数据都应在 Service 内转换成 DTO。
     open-in-view: false
     hibernate:
-      ddl-auto: update             # 自动建表/更新表结构，开发期最方便
+      # 表结构由 Flyway 管理（src/main/resources/db/migration）。
+      # dev / prod 只校验实体与表结构一致，不自动改表；测试 profile 单独覆盖为 update。
+      ddl-auto: validate
     show-sql: false                # 默认关闭；需要排查 SQL 时临时改为 true
     properties:
       hibernate:
@@ -32,7 +34,16 @@ spring:
           order_updates: true
         # 不显式指定 dialect：Hibernate 6 会按数据源自动识别
         # （写死 MySQLDialect 会导致测试用的 H2 也按 MySQL 语法建表，直接失败）
-    defer-datasource-initialization: true   # 让 data.sql 在 Hibernate 建表之后执行
+    # 关闭延迟初始化：表结构由 Flyway 建，data.sql 排在迁移之后执行即可。
+    # 设为 true 会让 entityManagerFactory 与 flyway 互相 depends-on，启动直接循环依赖失败。
+    defer-datasource-initialization: false
+  # 数据库迁移：Flyway 在应用启动前按版本号顺序执行 db/migration 下的脚本。
+  # 测试 profile 关闭（见 src/test/resources/application-test.yml），由 Hibernate 按实体建 H2 表。
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false   # 空库直接建；老库升级需显式打 baseline，不做隐式兼容
+    validate-on-migrate: true
   sql:
     init:
       # 默认不加载 data.sql（演示账号/商品）；只有 dev profile 显式开启。

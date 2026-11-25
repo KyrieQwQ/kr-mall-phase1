@@ -78,6 +78,17 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- 数据库迁移：dev / prod 用 Flyway 建表并用 ddl-auto=validate 校验；
+             test profile 关闭 Flyway，由 Hibernate 按实体建 H2 表 -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

@@ -21,6 +21,11 @@ spring:
   sql:
     init:
       mode: never              # 测试数据由用例自己准备，不加载 data.sql
+  flyway:
+    # 测试库由 Hibernate 按实体建表：H2 与 MySQL 的 DDL 语法不同，
+    # 走 Flyway 会引入「迁移脚本能不能在 H2 上跑」这类与业务无关的失败点。
+    # 代价是表结构以实体为准，生产 schema 由 Flyway 保证——两者由 ddl-auto=validate 之外的人工检查兜住。
+    enabled: false
   data:
     redis:
       host: localhost

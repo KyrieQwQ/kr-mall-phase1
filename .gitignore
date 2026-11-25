@@ -24,3 +24,6 @@ target/
 # 系统
 .DS_Store
 Thumbs.db
+
+# superpowers 执行记录（本地草稿，不提交）
+.superpowers/
