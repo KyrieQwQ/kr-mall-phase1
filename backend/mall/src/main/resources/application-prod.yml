@@ -62,6 +62,13 @@ app:
     pending-timeout-minutes: ${ORDER_PENDING_TIMEOUT_MINUTES:30}
     timeout-scan-interval-ms: ${ORDER_TIMEOUT_SCAN_INTERVAL_MS:60000}
 
+# 生产不暴露接口文档
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 logging:
   level:
     root: INFO

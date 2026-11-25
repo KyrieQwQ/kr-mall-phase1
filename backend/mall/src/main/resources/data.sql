@@ -18,11 +18,11 @@ WHERE NOT EXISTS (SELECT 1 FROM shops WHERE id = 1);
 
 -- 口令哈希对应本地开发口令，生产库不得存在
 INSERT INTO users (username, password, nickname, role, status)
-SELECT 'admin', '$2a$12$tLS0ViLk2YoRqNg0AfJqIO0CuM1vsg7p0h13YijokA5mKTYmxkBY6', '超级管理员', 'ADMIN', 'ACTIVE'
+SELECT 'admin', '$2a$12$E46dGpxq.z37SYrGfMqByOFGs4neR1/.8q5cja/Vy8AjKVPM1w8ga', '超级管理员', 'ADMIN', 'ACTIVE'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'admin');
 
 INSERT INTO users (username, password, nickname, role, shop_id, status)
-SELECT 'merchant', '$2a$12$ywaooIDCR6ZqQ.BREis92esUULLwy0aui0HZ7X1BrB9PkXXEgi3lS', '自营店长', 'MERCHANT', 1, 'ACTIVE'
+SELECT 'merchant', '$2a$12$0y4Xaw53faT8WdvMDG7pn.GArH5IPl8bB8dyyyn3D1f9rM8.S0cgi', '自营店长', 'MERCHANT', 1, 'ACTIVE'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'merchant');
 
 -- ---------- 2. 品牌 ----------

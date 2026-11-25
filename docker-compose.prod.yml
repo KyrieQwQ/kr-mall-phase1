@@ -7,7 +7,7 @@
 #
 # 约定：
 #   - 只有 frontend 映射宿主端口（默认 8080），其余服务仅在容器网络内可达
-#   - MySQL 首次启动（数据卷为空）自动执行 docs/sql/00-schema.sql 建表
+#   - 表结构由后端启动时的 Flyway 迁移创建（backend/mall/src/main/resources/db/migration）
 #   - 后端使用 prod profile：ddl-auto=validate、不加载 data.sql
 # =====================================================================
 name: kr-mall-prod
@@ -28,8 +28,6 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?缺少 DB_PASSWORD}
     volumes:
       - mysql-data-prod:/var/lib/mysql
-      # 仅首次初始化（数据卷为空）时执行；含 CREATE TABLE IF NOT EXISTS
-      - ./docs/sql/00-schema.sql:/docker-entrypoint-initdb.d/10-00-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s

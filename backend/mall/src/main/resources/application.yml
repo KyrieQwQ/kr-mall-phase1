@@ -94,6 +94,13 @@ app:
     # 锁的兜底过期时间（秒）：实例崩溃后自动释放
     lock-ttl-seconds: ${SCHEDULER_LOCK_TTL_SECONDS:120}
 
+# 接口文档：dev 下访问 /swagger-ui.html；prod 在 application-prod.yml 里关闭
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
 # 日志格式：traceId 由 TraceIdFilter 写入 MDC，便于把前端报障与后端日志对上
 logging:
   pattern:

@@ -1,172 +1,31 @@
-/* =========================================================
-   动效与过渡
-   ========================================================= */
+/* =====================================================================
+ * 动效与降级
+ *
+ * 货架价签体系对动效很克制：只在主题切换时做颜色过渡，
+ * 其余交互靠 hover 的即时反馈。这里只保留全局的过渡开关与无障碍降级。
+ * ===================================================================== */
 
-/* 路由切换：淡入 + 轻微上移 */
-.page-enter-active,
-.page-leave-active {
-  transition: opacity var(--duration-base) var(--ease-standard),
-    transform var(--duration-base) var(--ease-standard);
-}
-
-.page-enter-from,
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(6px);
-}
-
-/* 主题切换：只过渡颜色相关属性，避免布局/阴影抖动 */
+/* 主题切换时只过渡颜色属性，避免布局抖动 */
 html.theme-transitioning,
 html.theme-transitioning *,
 html.theme-transitioning *::before,
 html.theme-transitioning *::after {
-  transition: background-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard),
-    fill var(--duration-base) var(--ease-standard),
-    stroke var(--duration-base) var(--ease-standard) !important;
+  transition: background-color 280ms ease, border-color 280ms ease,
+    color 280ms ease, fill 280ms ease !important;
 }
 
-/* 骨架屏扫光 */
-@keyframes skeleton-sweep {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -120% 0;
-  }
-}
-
-.skeleton {
-  background: linear-gradient(
-    100deg,
-    var(--color-surface-muted) 30%,
-    var(--color-surface) 50%,
-    var(--color-surface-muted) 70%
-  );
-  background-size: 220% 100%;
-  border-radius: var(--radius-sm);
-  animation: skeleton-sweep 1.8s var(--ease-in-out) infinite;
-}
-
-/* 主题切换图标 */
-@keyframes icon-pop {
-  0% {
-    transform: rotate(0) scale(1);
-  }
-  45% {
-    transform: rotate(-15deg) scale(0.85);
-  }
-  100% {
-    transform: rotate(0) scale(1);
-  }
-}
-
-.icon-pop {
-  animation: icon-pop 280ms var(--ease-standard);
-}
-
-/* 空态插画缓慢浮动 */
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-/* 登录品牌区装饰圆 */
-@keyframes float-orb {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -14px, 0) scale(1.05);
-  }
-}
-
-/* Hero 渐变文字流光 */
-@keyframes gradient-shift {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 100% 50%;
-  }
-}
-
-/* 移动菜单条目依次进入 */
-@keyframes menu-item-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 购物车角标 / 数字变化 */
-@keyframes badge-pop {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.22);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.badge-pop {
-  animation: badge-pop 340ms var(--ease-standard);
-}
-
-/* 加购成功图标 */
-@keyframes success-pop {
-  0% {
-    transform: scale(0.9);
-  }
-  55% {
-    transform: scale(1.05);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.success-pop {
-  animation: success-pop 280ms var(--ease-standard);
-}
-
-/* 主题切换过渡期间禁止焦点轮廓闪烁 */
-html.theme-transitioning :focus {
-  outline-color: transparent;
-}
-
-/* 尊重系统“减少动态效果”设置 */
+/* 尊重系统偏好：需要动画的地方全部降级为瞬时 */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .motion-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .skeleton {
-    animation: none;
-    opacity: 0.7;
   }
 }
