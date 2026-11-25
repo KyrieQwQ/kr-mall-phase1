@@ -2,6 +2,7 @@ package com.kr.mall.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 商品实体：对应数据库表 products。
@@ -26,13 +27,46 @@ public class Product {
     @Column(length = 500)
     private String description;
 
-    /** 单价，精度 10 位、小数 2 位 */
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal price;
+    /** 卖点短句，列表卡片与详情页标题下方展示 */
+    @Column(name = "sub_title", length = 100)
+    private String subTitle;
 
-    /** 库存数量 */
+    /**
+     * 单价，精度 10 位、小数 2 位。
+     * <p>
+     * 多规格改造后该字段不再接受直接写入：它由 SKU 的最低价镜像而来，
+     * 只用于尚未迁移到 SKU 的旧读取路径，V3 迁移会删除该列。
+     */
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal price = BigDecimal.ZERO;
+
+    /**
+     * 库存数量。
+     * <p>
+     * 同 price：由可售 SKU 库存汇总镜像而来，V3 迁移会删除该列。
+     */
     @Column(nullable = false)
-    private Integer stock = 100;
+    private Integer stock = 0;
+
+    /** 可售 SKU 的最低价格，列表排序与「¥x 起」展示用 */
+    @Column(name = "min_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal minPrice = BigDecimal.ZERO;
+
+    /** 可售 SKU 的最高价格，与 minPrice 不同时列表展示价格区间 */
+    @Column(name = "max_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal maxPrice = BigDecimal.ZERO;
+
+    /** 可售 SKU 库存汇总，只用于展示；防超卖用的是 SKU 上的原子扣减 */
+    @Column(name = "total_stock", nullable = false)
+    private Integer totalStock = 0;
+
+    /** 销量，用于「销量优先」排序 */
+    @Column(nullable = false)
+    private Integer sales = 0;
+
+    /** 品牌 ID（逻辑外键，关联 brands.id） */
+    @Column(name = "brand_id")
+    private Long brandId;
 
     /** 商品主图 URL */
     @Column(length = 500)
@@ -59,12 +93,38 @@ public class Product {
     @Column(nullable = false, columnDefinition = "bigint default 0")
     private Long version;
 
+    /** 创建时间，用于「最新上架」排序 */
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getSubTitle() { return subTitle; }
+    public void setSubTitle(String subTitle) { this.subTitle = subTitle; }
+    public BigDecimal getMinPrice() { return minPrice; }
+    public void setMinPrice(BigDecimal minPrice) { this.minPrice = minPrice; }
+    public BigDecimal getMaxPrice() { return maxPrice; }
+    public void setMaxPrice(BigDecimal maxPrice) { this.maxPrice = maxPrice; }
+    public Integer getTotalStock() { return totalStock; }
+    public void setTotalStock(Integer totalStock) { this.totalStock = totalStock; }
+    public Integer getSales() { return sales; }
+    public void setSales(Integer sales) { this.sales = sales; }
+    public Long getBrandId() { return brandId; }
+    public void setBrandId(Long brandId) { this.brandId = brandId; }
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
     public Integer getStock() { return stock; }

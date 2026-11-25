@@ -89,9 +89,11 @@ class MerchantSecurityTest extends ApiTestBase {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
         body.put("description", "测试");
-        body.put("price", "29.90");
-        body.put("stock", 10);
         body.put("active", true);
+        // 商品价格与库存挂在 SKU 上：至少一个规格组 + 一个 SKU，否则请求在参数校验阶段就被拒
+        body.put("specs", List.of(Map.of("name", "颜色", "values", List.of("黑"))));
+        body.put("skus", List.of(Map.of("specValues", List.of("黑"),
+                "price", "29.90", "stock", 10)));
         return body;
     }
 

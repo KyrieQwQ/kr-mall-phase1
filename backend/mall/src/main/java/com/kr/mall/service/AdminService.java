@@ -7,7 +7,7 @@ import com.kr.mall.common.Paging;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.CategoryView;
 import com.kr.mall.dto.OrderView;
-import com.kr.mall.dto.ProductRequest;
+import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.UserView;
 import com.kr.mall.entity.Category;
@@ -54,7 +54,8 @@ public class AdminService {
     private final ShopRepository shopRepository;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-    private final ProductService productService;
+    private final ProductQueryService productQueryService;
+    private final ProductWriteService productWriteService;
     private final OrderViewAssembler orderViewAssembler;
     private final NotificationService notificationService;
 
@@ -63,7 +64,8 @@ public class AdminService {
                         ShopRepository shopRepository,
                         CategoryRepository categoryRepository,
                         ProductRepository productRepository,
-                        ProductService productService,
+                        ProductQueryService productQueryService,
+                        ProductWriteService productWriteService,
                         OrderViewAssembler orderViewAssembler,
                         NotificationService notificationService) {
         this.orderRepository = orderRepository;
@@ -71,7 +73,8 @@ public class AdminService {
         this.shopRepository = shopRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
-        this.productService = productService;
+        this.productQueryService = productQueryService;
+        this.productWriteService = productWriteService;
         this.orderViewAssembler = orderViewAssembler;
         this.notificationService = notificationService;
     }
@@ -79,19 +82,19 @@ public class AdminService {
     // ---------------- 商品 ----------------
 
     public PageResult<ProductView> products(int page, int size) {
-        return productService.listForAdmin(page, size);
+        return productQueryService.listForAdmin(page, size);
     }
 
-    public ProductView addProduct(ProductRequest request) {
-        return productService.createForAdmin(request);
+    public ProductView addProduct(ProductSaveRequest request) {
+        return productQueryService.view(productWriteService.createForAdmin(request));
     }
 
-    public ProductView updateProduct(Long productId, ProductRequest request) {
-        return productService.updateForAdmin(productId, request);
+    public ProductView updateProduct(Long productId, ProductSaveRequest request) {
+        return productQueryService.view(productWriteService.updateForAdmin(productId, request));
     }
 
     public void deleteProduct(Long productId) {
-        productService.deleteForAdmin(productId);
+        productWriteService.deleteForAdmin(productId);
     }
 
     // ---------------- 分类 ----------------

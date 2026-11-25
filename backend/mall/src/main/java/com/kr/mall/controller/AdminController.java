@@ -5,7 +5,7 @@ import com.kr.mall.common.Result;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.CategoryView;
 import com.kr.mall.dto.OrderView;
-import com.kr.mall.dto.ProductRequest;
+import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.RefundDecisionRequest;
 import com.kr.mall.dto.RefundView;
@@ -54,13 +54,13 @@ public class AdminController {
     }
 
     @PostMapping("/products")
-    public Result<ProductView> addProduct(@Valid @RequestBody ProductRequest body) {
+    public Result<ProductView> addProduct(@Valid @RequestBody ProductSaveRequest body) {
         return Result.success(adminService.addProduct(body));
     }
 
     @PutMapping("/products/{id}")
     public Result<ProductView> updateProduct(@PathVariable Long id,
-                                             @Valid @RequestBody ProductRequest body) {
+                                             @Valid @RequestBody ProductSaveRequest body) {
         return Result.success(adminService.updateProduct(id, body));
     }
 

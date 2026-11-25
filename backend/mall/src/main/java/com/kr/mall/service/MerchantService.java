@@ -6,7 +6,7 @@ import com.kr.mall.common.Paging;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
-import com.kr.mall.dto.ProductRequest;
+import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.ShopUpdateRequest;
 import com.kr.mall.entity.Category;
@@ -42,20 +42,23 @@ public class MerchantService {
     private final ShopRepository shopRepository;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-    private final ProductService productService;
+    private final ProductQueryService productQueryService;
+    private final ProductWriteService productWriteService;
     private final OrderViewAssembler orderViewAssembler;
 
     public MerchantService(OrderRepository orderRepository,
                            ShopRepository shopRepository,
                            CategoryRepository categoryRepository,
                            ProductRepository productRepository,
-                           ProductService productService,
+                           ProductQueryService productQueryService,
+                           ProductWriteService productWriteService,
                            OrderViewAssembler orderViewAssembler) {
         this.orderRepository = orderRepository;
         this.shopRepository = shopRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
-        this.productService = productService;
+        this.productQueryService = productQueryService;
+        this.productWriteService = productWriteService;
         this.orderViewAssembler = orderViewAssembler;
     }
 
@@ -70,19 +73,19 @@ public class MerchantService {
     // ---------------- 商品 ----------------
 
     public PageResult<ProductView> products(Long shopId, int page, int size) {
-        return productService.listForMerchant(shopId, page, size);
+        return productQueryService.listForMerchant(shopId, page, size);
     }
 
-    public ProductView addProduct(Long shopId, ProductRequest request) {
-        return productService.createForMerchant(shopId, request);
+    public ProductView addProduct(Long shopId, ProductSaveRequest request) {
+        return productQueryService.view(productWriteService.createForMerchant(shopId, request));
     }
 
-    public ProductView updateProduct(Long shopId, Long productId, ProductRequest request) {
-        return productService.updateForMerchant(shopId, productId, request);
+    public ProductView updateProduct(Long shopId, Long productId, ProductSaveRequest request) {
+        return productQueryService.view(productWriteService.updateForMerchant(shopId, productId, request));
     }
 
     public void deleteProduct(Long shopId, Long productId) {
-        productService.deleteForMerchant(shopId, productId);
+        productWriteService.deleteForMerchant(shopId, productId);
     }
 
     // ---------------- 订单 ----------------

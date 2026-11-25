@@ -7,7 +7,7 @@ import com.kr.mall.dto.AnalyticsView;
 import com.kr.mall.dto.CategoryRequest;
 import com.kr.mall.dto.MerchantDashboardView;
 import com.kr.mall.dto.OrderView;
-import com.kr.mall.dto.ProductRequest;
+import com.kr.mall.dto.ProductSaveRequest;
 import com.kr.mall.dto.ProductView;
 import com.kr.mall.dto.RefundDecisionRequest;
 import com.kr.mall.dto.RefundView;
@@ -74,14 +74,14 @@ public class MerchantController {
     }
 
     @PostMapping("/products")
-    public Result<ProductView> addProduct(@Valid @RequestBody ProductRequest body,
+    public Result<ProductView> addProduct(@Valid @RequestBody ProductSaveRequest body,
                                           HttpServletRequest request) {
         return Result.success(merchantService.addProduct(AuthContext.shopId(request), body));
     }
 
     @PutMapping("/products/{id}")
     public Result<ProductView> updateProduct(@PathVariable Long id,
-                                             @Valid @RequestBody ProductRequest body,
+                                             @Valid @RequestBody ProductSaveRequest body,
                                              HttpServletRequest request) {
         return Result.success(merchantService.updateProduct(AuthContext.shopId(request), id, body));
     }
