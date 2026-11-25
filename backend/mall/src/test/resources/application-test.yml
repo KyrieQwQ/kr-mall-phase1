@@ -1,0 +1,50 @@
+# =====================================================
+# 测试环境配置（profile: test）
+# 目标：mvnw test 零外部依赖——H2 内存库 + 进程内幂等存储 + 固定测试密钥
+# =====================================================
+spring:
+  datasource:
+    # ${random.uuid} 让每个 Spring 上下文拿到独立的内存库：
+    # 否则多个上下文共用同一个具名库时，先关闭的那个会 drop 掉后一个还在用的表
+    url: jdbc:h2:mem:kr-${random.uuid};MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      # 用 update 而不是 create-drop：每个上下文都是全新的随机内存库，
+      # update 等价于"只建表"；create-drop 启动时会先执行 drop，
+      # 在空库上必然刷出一堆 "Table not found" 的 DDL 警告，干扰看日志。
+      ddl-auto: update
+    show-sql: false
+    defer-datasource-initialization: false
+  sql:
+    init:
+      mode: never              # 测试数据由用例自己准备，不加载 data.sql
+  data:
+    redis:
+      host: localhost
+      port: 6379               # 仅占位；测试用 app.idempotency.store=memory，不会真正连接
+
+jwt:
+  # 仅测试使用的固定密钥（>=32 字节）；与生产无关
+  secret: test-only-jwt-secret-key-for-junit-0123456789abcdef
+  expiration: 7200000
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  idempotency:
+    store: memory              # 测试不依赖 Redis
+    ttl-seconds: 600
+  order:
+    # 测试期间不要让超时任务关掉正在断言的 PENDING 订单
+    pending-timeout-minutes: 1440
+    timeout-scan-interval-ms: 3600000
+  scheduler:
+    lock-enabled: false        # 测试不连接 Redis
+
+logging:
+  level:
+    root: WARN
+    com.kr.mall: INFO

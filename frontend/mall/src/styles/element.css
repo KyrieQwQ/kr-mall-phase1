@@ -1,0 +1,84 @@
+/* =========================================================
+   Element Plus 变量桥接
+   - html[data-theme] 驱动自定义 token
+   - html.dark 驱动 EP 官方暗色（theme-chalk/dark/css-vars.css）
+   - 这里把 --el-* 映射到 --color-*，避免逐类覆盖
+   ========================================================= */
+
+html {
+  --el-font-family: var(--font-sans);
+  --el-border-radius-base: var(--radius-md);
+  --el-border-radius-small: var(--radius-sm);
+}
+
+/* ---------- 主色完整色阶（亮色） ---------- */
+html[data-theme="light"] {
+  --el-color-primary: #4f46e5;
+  --el-color-primary-light-3: #6366f1;
+  --el-color-primary-light-5: #a5b4fc;
+  --el-color-primary-light-7: #c7d2fe;
+  --el-color-primary-light-8: #e0e7ff;
+  --el-color-primary-light-9: #eef2ff;
+  --el-color-primary-dark-2: #3730a3;
+  --el-color-primary-rgb: 79, 70, 229;
+}
+
+/* ---------- 主色完整色阶（暗色） ---------- */
+html[data-theme="dark"] {
+  --el-color-primary: #5f5fef;
+  --el-color-primary-light-3: #4f46e5;
+  --el-color-primary-light-5: #3730a3;
+  --el-color-primary-light-7: #312e81;
+  --el-color-primary-light-8: #26245f;
+  --el-color-primary-light-9: #1e1c4a;
+  --el-color-primary-dark-2: #4338ca;
+  --el-color-primary-rgb: 95, 95, 239;
+}
+
+/* ---------- 中性色/背景映射（两套主题） ---------- */
+html[data-theme="light"],
+html[data-theme="dark"] {
+  --el-bg-color: var(--color-surface);
+  --el-bg-color-page: var(--color-bg);
+  --el-bg-color-overlay: var(--color-surface-raised);
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text-secondary);
+  --el-text-color-secondary: var(--color-text-muted);
+  --el-text-color-placeholder: var(--color-text-muted);
+  --el-border-color: var(--color-border);
+  --el-border-color-light: var(--color-border);
+  --el-border-color-lighter: var(--color-border);
+  --el-fill-color-blank: var(--color-surface);
+  --el-fill-color-light: var(--color-surface-muted);
+  --el-mask-color: rgba(16, 24, 40, 0.45);
+}
+
+html[data-theme="dark"] {
+  --el-mask-color: rgba(0, 0, 0, 0.68);
+}
+
+/* ---------- plain/text/link 按钮在暗色下的对比度 ---------- */
+html[data-theme="dark"] .el-button--primary.is-plain,
+html[data-theme="dark"] .el-button--primary.is-text,
+html[data-theme="dark"] .el-button--primary.is-link {
+  --el-button-text-color: var(--color-primary-ink);
+  --el-button-hover-text-color: var(--color-on-primary);
+}
+
+/* ---------- 消息提示避开固定导航 ---------- */
+.el-message {
+  top: calc(var(--nav-height) + 12px) !important;
+}
+
+/* ---------- 输入框/选择器使用表面色 ---------- */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  background-color: var(--color-surface);
+}
+
+/* ---------- 分页激活色 ---------- */
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}

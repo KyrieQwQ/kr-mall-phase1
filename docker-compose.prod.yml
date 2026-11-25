@@ -1,0 +1,111 @@
+# =====================================================================
+# 生产环境：MySQL 8 + Redis 7 + 后端 jar（非 root）+ Nginx 前端
+#
+# 用法：
+#   cp .env.prod.example .env.prod   # 填写强口令与 JWT_SECRET
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# 约定：
+#   - 只有 frontend 映射宿主端口（默认 8080），其余服务仅在容器网络内可达
+#   - MySQL 首次启动（数据卷为空）自动执行 docs/sql/00-schema.sql 建表
+#   - 后端使用 prod profile：ddl-auto=validate、不加载 data.sql
+# =====================================================================
+name: kr-mall-prod
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kr-mysql-prod
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?缺少 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kr_mall}
+      MYSQL_USER: ${DB_USERNAME:?缺少 DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?缺少 DB_PASSWORD}
+    volumes:
+      - mysql-data-prod:/var/lib/mysql
+      # 仅首次初始化（数据卷为空）时执行；含 CREATE TABLE IF NOT EXISTS
+      - ./docs/sql/00-schema.sql:/docker-entrypoint-initdb.d/10-00-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: kr-redis-prod
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      TZ: Asia/Shanghai
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?缺少 REDIS_PASSWORD}
+    volumes:
+      - redis-data-prod:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a $$REDIS_PASSWORD ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend/mall
+      dockerfile: Dockerfile
+    image: kr-mall-backend:latest
+    container_name: kr-backend-prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kr_mall}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME:?缺少 DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD:?缺少 DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?缺少 JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?缺少 CORS_ALLOWED_ORIGINS}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?缺少 REDIS_PASSWORD}
+      IDEMPOTENCY_STORE: redis
+    expose:
+      - "8088"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # 用应用真实接口探活，能发现"进程在但上下文启动失败"的情况
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/api/categories || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend/mall
+      dockerfile: Dockerfile
+    image: kr-mall-frontend:latest
+    container_name: kr-frontend-prod
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data-prod:
+  redis-data-prod:

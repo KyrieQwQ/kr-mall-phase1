@@ -1,0 +1,164 @@
+# =====================================================================
+# 开发环境：MySQL 8 + Redis 7 + 后端（热重启 + JDWP 调试）+ 前端（Vite HMR）
+#
+# 用法：
+#   docker compose up -d --build
+#   docker compose logs --tail=200 backend
+#   docker compose down            # 只停容器，保留数据卷
+#
+# 注意：
+#   - 端口只绑 127.0.0.1，不暴露到局域网
+#   - 高频写目录（maven 仓库 / target / node_modules）使用 named volume，
+#     避免 Windows 文件系统（/mnt/d）的小文件性能问题
+#   - 数据卷删除请显式使用 `docker compose down -v`（会丢数据库！）
+# =====================================================================
+name: kr-mall-dev
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kr-mysql-dev
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kr_mall}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data-dev:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: kr-redis-dev
+    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data-dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend/mall
+      dockerfile: Dockerfile.dev
+    image: kr-mall-backend-dev
+    container_name: kr-backend-dev
+    working_dir: /workspace
+    init: true
+    environment:
+      TZ: Asia/Shanghai
+      LANG: C.UTF-8
+      JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+      # 显式 dev profile：由 application-dev.yml 开启 data.sql 插入演示数据；
+      # 不设置 profile 时默认不加载演示账号/商品（生产必须用 prod profile）
+      SPRING_PROFILES_ACTIVE: dev
+      # 容器内通过服务名访问 MySQL；开发 profile 由 ddl-auto=update 建表
+      DB_URL: jdbc:mysql://mysql:3306/kr_mall?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      IDEMPOTENCY_STORE: redis
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中配置 JWT_SECRET（32 字节以上随机串）}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      SPRING_DEVTOOLS_RESTART_POLL_INTERVAL: 2s
+    volumes:
+      # 源码 bind mount：Windows 侧改文件，容器立即可见
+      - ./backend/mall:/workspace
+      # 依赖与编译产物放 named volume（Windows 文件系统小文件性能差）
+      - maven-repo:/root/.m2/repository
+      - backend-target:/workspace/target
+    ports:
+      - "127.0.0.1:8088:8088"   # HTTP
+      - "127.0.0.1:5005:5005"   # JDWP 远程调试（IDEA / VS Code）
+    command:
+      - mvn
+      - -B
+      - -Dspring-boot.run.fork=true
+      - -Dspring-boot.run.jvmArguments=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+      - spring-boot:run
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8088' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 300s   # 首次启动需从阿里云下载 Maven 依赖
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend/mall
+      dockerfile: Dockerfile.dev
+    image: kr-mall-frontend-dev
+    container_name: kr-frontend-dev
+    working_dir: /app
+    environment:
+      TZ: Asia/Shanghai
+      VITE_PROXY_TARGET: http://backend:8088   # 容器内代理目标
+      VITE_USE_POLLING: "true"                  # Windows bind mount 的 inotify 不可靠
+      VITE_API_BASE_URL: /api
+    volumes:
+      - ./frontend/mall:/app
+      - frontend-node-modules:/app/node_modules
+      - pnpm-store:/pnpm/store
+    ports:
+      - "127.0.0.1:5173:5173"
+    command:
+      - sh
+      - -c
+      - "[ -d node_modules/.pnpm ] || pnpm install --frozen-lockfile; exec pnpm exec vite --host 0.0.0.0 --port 5173"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # 按需运行的后端测试（H2 内存库，不依赖 MySQL / Redis）
+  # 用法：docker compose --profile tools run --rm backend-test
+  backend-test:
+    profiles: ["tools"]
+    build:
+      context: ./backend/mall
+      dockerfile: Dockerfile.dev
+    image: kr-mall-backend-dev
+    working_dir: /workspace
+    environment:
+      TZ: Asia/Shanghai
+      LANG: C.UTF-8
+      JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+    volumes:
+      - ./backend/mall:/workspace
+      - maven-repo:/root/.m2/repository
+      # 独立 target，避免与运行中的 backend 互相覆盖编译产物
+      - backend-test-target:/workspace/target
+    command: ["mvn", "-B", "test"]
+
+volumes:
+  mysql-data-dev:
+  redis-data-dev:
+  maven-repo:
+  backend-target:
+  backend-test-target:
+  frontend-node-modules:
+  pnpm-store:

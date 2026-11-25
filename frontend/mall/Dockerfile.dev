@@ -1,0 +1,16 @@
+# =====================================================================
+# 前端开发镜像：Node 22 + pnpm
+# 源码由 docker-compose.yml bind mount 到 /app，启动命令也在 compose 中定义
+# =====================================================================
+FROM node:22-alpine
+
+ENV TZ=Asia/Shanghai \
+    LANG=C.UTF-8 \
+    PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH
+
+# 国内 npm 源安装 pnpm（registry.npmjs.org 在本机网络不可达）
+RUN npm install -g pnpm@9.15.4 --registry=https://registry.npmmirror.com \
+ && pnpm config set store-dir /pnpm/store --global
+
+WORKDIR /app

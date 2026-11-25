@@ -1,0 +1,69 @@
+# =====================================================
+# 生产环境配置（profile: prod）
+#
+# 启用方式：
+#   java -jar target/mall-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+#   或设置环境变量 SPRING_PROFILES_ACTIVE=prod
+#
+# 约定：本文件不含任何明文密钥/口令，全部来自环境变量；
+#       变量缺失会导致启动失败（Spring 无法解析占位符），这是有意的 fail-fast。
+# =====================================================
+server:
+  port: ${SERVER_PORT:8088}
+
+spring:
+  datasource:
+    url: ${DB_URL}                       # 例：jdbc:mysql://db:3306/kr_mall?useSSL=true&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 3000
+  jpa:
+    # 生产环境禁止隐式懒加载：所有返回给前端的数据都必须在 Service 内组装成 DTO
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate                 # 生产只校验表结构，绝不自动改表
+    show-sql: false                      # 不打印 SQL，避免慢日志与敏感数据外泄
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          batch_size: 50
+          order_inserts: true
+          order_updates: true
+  sql:
+    init:
+      mode: never                        # 生产禁止加载 data.sql（演示账号/商品）
+      # 如需初始化数据，使用 docs/sql/ 下的迁移脚本，不要启用 data.sql
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 2s
+
+jwt:
+  secret: ${JWT_SECRET}                  # 必须 >= 32 字节，且与历史值不同
+  expiration: ${JWT_EXPIRATION:7200000}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}   # 必须是真实域名，禁止 *
+  idempotency:
+    store: ${IDEMPOTENCY_STORE:redis}          # 生产必须为 redis
+    ttl-seconds: ${IDEMPOTENCY_TTL_SECONDS:1800}
+  auth:
+    throttle-store: ${AUTH_THROTTLE_STORE:redis}   # 多实例登录限流必须共享计数
+  order:
+    pending-timeout-minutes: ${ORDER_PENDING_TIMEOUT_MINUTES:30}
+    timeout-scan-interval-ms: ${ORDER_TIMEOUT_SCAN_INTERVAL_MS:60000}
+
+logging:
+  level:
+    root: INFO
+    com.kr.mall: INFO
+    org.hibernate.SQL: WARN

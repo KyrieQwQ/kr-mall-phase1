@@ -1,0 +1,15 @@
+# =====================================================================
+# 开发镜像：Maven + JDK 17
+# 源码由 docker-compose.yml bind mount 到 /workspace，启动命令也在 compose 中定义
+# =====================================================================
+FROM maven:3.9-eclipse-temurin-17
+
+ENV TZ=Asia/Shanghai \
+    LANG=C.UTF-8 \
+    JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8
+
+# 阿里云 Maven 镜像
+# 注意：compose 只把 named volume 挂到 /root/.m2/repository，不会遮蔽本文件
+COPY .mvn/settings.xml /root/.m2/settings.xml
+
+WORKDIR /workspace

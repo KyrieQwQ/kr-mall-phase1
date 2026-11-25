@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/images/brand-icon.png" />
+    <link rel="apple-touch-icon" href="/images/brand-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F6F7FB" />
+    <title>KR商城</title>
+    <style>
+      /* 首屏关键背景：避免主题脚本执行前出现白闪 */
+      html, body { margin: 0; }
+      html { background: #f6f7fb; }
+      html[data-theme="dark"] { background: #0b0d14; color-scheme: dark; }
+    </style>
+    <script>
+      // 在应用挂载前确定主题，避免硬刷新时闪烁。
+      // 与 src/composables/useTheme.js 的初始化逻辑保持一致。
+      (function () {
+        try {
+          var root = document.documentElement
+          var stored = localStorage.getItem('kr-theme')
+          var mode = stored === 'light' || stored === 'dark' ? stored : 'system'
+          var theme = mode === 'dark' ||
+            (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+            ? 'dark' : 'light'
+          root.dataset.theme = theme
+          root.classList.toggle('dark', theme === 'dark')
+          root.style.colorScheme = theme
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D14' : '#F6F7FB')
+        } catch (e) { /* localStorage 不可用时退回默认亮色 */ }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

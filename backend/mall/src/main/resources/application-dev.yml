@@ -1,0 +1,18 @@
+# =====================================================
+# 开发环境配置（profile: dev）
+#
+# 仅本机 / docker compose 开发栈使用，生产禁止激活本 profile。
+# 作用：显式开启 data.sql，插入演示账号、商品、分类与优惠券。
+#
+# 注意：
+#   - 不要与 prod 同时激活。Spring 按 profile 声明顺序 last-wins，
+#     SPRING_PROFILES_ACTIVE=prod,dev 会让这里的 always 生效。
+#   - 仅设置 SPRING_PROFILES_ACTIVE=dev 时才会加载演示数据；
+#     不设置 profile 时应用仍可启动建表，但没有演示账号和商品。
+# =====================================================
+spring:
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      data-locations: classpath:data.sql
