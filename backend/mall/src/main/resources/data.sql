@@ -25,6 +25,10 @@ INSERT INTO users (username, password, nickname, role, shop_id, status)
 SELECT 'merchant', '$2a$12$0y4Xaw53faT8WdvMDG7pn.GArH5IPl8bB8dyyyn3D1f9rM8.S0cgi', '自营店长', 'MERCHANT', 1, 'ACTIVE'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'merchant');
 
+INSERT INTO users (username, password, nickname, role, status)
+SELECT 'buyer', '$2a$12$cllw6pwoBWZ8XgCo.PNtZ.h4hsWIIOIcpzwFqQfosOaEAwIrNqh02', '演示买家', 'USER', 'ACTIVE'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'buyer');
+
 -- ---------- 2. 品牌 ----------
 INSERT INTO brands (name, description, sort, status)
 SELECT 'KR SELECT', '平台自有品牌，覆盖日用与服饰', 1, 'ACTIVE'

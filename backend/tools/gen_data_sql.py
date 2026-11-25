@@ -167,6 +167,9 @@ def main():
     w("INSERT INTO users (username, password, nickname, role, shop_id, status)\n")
     w("SELECT 'merchant', '$2a$12$0y4Xaw53faT8WdvMDG7pn.GArH5IPl8bB8dyyyn3D1f9rM8.S0cgi', '自营店长', 'MERCHANT', 1, 'ACTIVE'\n")
     w("WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'merchant');\n\n")
+    w("INSERT INTO users (username, password, nickname, role, status)\n")
+    w("SELECT 'buyer', '$2a$12$cllw6pwoBWZ8XgCo.PNtZ.h4hsWIIOIcpzwFqQfosOaEAwIrNqh02', '演示买家', 'USER', 'ACTIVE'\n")
+    w("WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'buyer');\n\n")
 
     # 品牌
     w("-- ---------- 2. 品牌 ----------\n")

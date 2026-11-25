@@ -86,9 +86,10 @@ docker compose up -d --build
 |---|---|---|---|
 | 平台管理员 | `admin` | `Kr@Admin2026` | 后台 `/admin` |
 | 商家 | `merchant` | `Kr@Merchant2026` | 店铺「KR 自营旗舰店」，后台 `/merchant` |
+| 买家 | `buyer` | `Kr@Buyer2026` | 普通用户，可直接加购下单 |
 
-> 这两个账号只在 dev 的 `data.sql` 里，生产库不得存在；口令写在 README 里是为了演示方便，
-> 上线前必须删除这两个账号或改掉口令。
+> 这三个账号只在 dev 的 `data.sql` 里，生产库不得存在；口令写在 README 里是为了演示方便，
+> 上线前必须删除这三个账号或改掉口令。生产环境改用 `BOOTSTRAP_ADMIN_*` 创建管理员（见 docs/deploy.md）。
 
 ### 常用命令
 
