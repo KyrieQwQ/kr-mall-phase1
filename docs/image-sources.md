@@ -25,10 +25,9 @@
 
 | 文件 | 用途 |
 |---|---|
-| `brand-logo.png` | 完整 logo（登录页品牌区） |
 | `brand-mark.png` | 仅品牌标（顶部导航、后台侧栏） |
-| `brand-icon.png` | 方形图标（favicon / apple-touch-icon） |
-| `home-banner.jpg` | 首页 Hero 横幅（由「商城背景图」压缩为 1600×900） |
+
+站点图标（favicon / apple-touch-icon）用 `kr-mark.svg`，见 `frontend/mall/index.html:5-6`。
 
 ## 替换说明
 
