@@ -31,6 +31,10 @@
 
 ## 替换说明
 
+- **商品图不入库**：仓库不包含上表 12 张商品图（`public/images/products/` 已在 `.gitignore` 中）。
+  需要跑演示数据时，按上表的来源页面自行下载，裁成 800×600 后放到 `frontend/mall/public/images/products/`。
+- 缺图时前端各页回退到 `/images/product-placeholder.svg`（`ProductCard.vue:44`、`utils/format.js:3`、
+  `Cart.vue:172`、`Compare.vue:71`、`Orders.vue:115`、`ProductDetail.vue:197` 等），购物链路照常可跑。
 - 演示图片只由 `data.sql` 引用，生产 profile 不加载 `data.sql`，不会写入生产商品。
 - 正式上线时把商品图替换为自有素材，删除本目录图片并同步更新 `data.sql` 中的路径即可。
 - 前端 `src/utils/format.js` 的 `FALLBACK_IMAGE` 仍作为图片加载失败时的兜底。

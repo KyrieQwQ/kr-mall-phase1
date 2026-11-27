@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# 演示商品图来自 Pexels，不纳入版本库，按 docs/image-sources.md 自行下载
+public/images/products/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
